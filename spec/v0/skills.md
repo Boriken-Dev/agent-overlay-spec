@@ -66,7 +66,7 @@ hexadecimal, or octal with a leading zero, and the last fills the bytes the othe
 network address includes the shared address space `100.64.0.0/10`.
 
 A source over plain `http` or `git://` is reported as the [non-default setting](security.md#non-default-settings)
-`insecure-transport`, and one whose host is a private network address as `private-source`, when the
+`plain-transport`, and one whose host is a private network address as `private-source`, when the
 skill is resolved; a consumer that resolves a host name checks the address it connects to the same way.
 A consumer fetches what a manifest names **without the user's credentials**, SSH agent or prompts, and
 follows no redirect to another host: a manifest holds no credential, so none is owed to the host it

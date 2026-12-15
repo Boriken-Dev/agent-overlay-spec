@@ -40,7 +40,7 @@ overlay, and so are skill names; each matches `[A-Za-z0-9][A-Za-z0-9_.-]*`.
   with a host, no user information and no fragment. Optional: `headers_env`, a mapping of HTTP
   header name to a variable name whose value, from the consumer's own environment, is sent as that
   header. Plain `http` to a host other than `localhost`, `127.0.0.0/8` or `[::1]` is the non-default setting
-  `insecure-transport`, and a consumer never sends a `headers_env` value over it unless its policy
+  `plain-transport`, and a consumer never sends a `headers_env` value over it unless its policy
   says so.
 - `mcp.skills` entries hold exactly `name` and `server`. The server MUST be declared in the same
   overlay, and `skills/<name>/SKILL.md` MUST exist.

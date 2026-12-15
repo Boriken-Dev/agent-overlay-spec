@@ -70,7 +70,7 @@ then reports the refusal the same way.
 | `env-sensitive` | An overlay sets a [sensitive variable](#sensitive-variables) through `env`, an env file or an env script, or adds to one other than `PATH`, `PYTHONPATH` and `NODE_PATH` through `paths`. The subject is the variable. |
 | `unlocked-dependencies` | A [dependency file](runtime.md#dependencies) is not pinned: a Python file without a hash on every requirement (a declared `requirements` is never one), or a `package.json` without a `package-lock.json`. The subject is the file; for a shared or named environment that is not pinned, the environment (`python:shared`, `node:<name>`), reported to every member. |
 | `deps-network` | A dependency file is installed, which needs the network. The subject is the file. |
-| `insecure-transport` | An MCP server is reached over plain `http` on a host other than loopback, or a [skill from elsewhere](skills.md#declaring-skills) is fetched over plain `http` or `git://`. The subject is the server, or the skill. |
+| `plain-transport` | An MCP server is reached over plain `http` on a host other than loopback, or a [skill from elsewhere](skills.md#declaring-skills) is fetched over plain `http` or `git://`. The subject is the server, or the skill. |
 | `private-source` | A skill from elsewhere is fetched from a private network address. The subject is the skill. |
 | `skill-keys` | A fetched skill's front matter holds a key other than `name`, `description`, `license`, `compatibility` and `metadata`. The subject is the skill and the key. |
 

@@ -2583,7 +2583,7 @@ def effective(manifest: "dict[str, Any]", facts: "dict[str, Any]") -> "dict[str,
         if url[:7].lower() == "http://":
             host = url[7:].split("/", 1)[0].split("?", 1)[0].rsplit(":", 1)[0].lower()
             if host not in ("localhost", "[::1]") and not host.startswith("127."):
-                non_defaults.append(["insecure-transport", server["name"]])
+                non_defaults.append(["plain-transport", server["name"]])
     for name, entry in manifest.get("env", {}).items():
         if isinstance(entry, dict) and ("provider" in entry or "secret" in entry):
             if entry.get("optional") and not granted(entry, facts):
@@ -3985,7 +3985,7 @@ def resolve_skills(
                     out["unpinned"].append([name, identity])
                 location = item["key"].split("#", 1)[0]
                 if re.match(r"^(?:git\+)?(?:http|git)://", location, re.IGNORECASE):
-                    out["non_defaults"].append(["insecure-transport", name, identity])
+                    out["non_defaults"].append(["plain-transport", name, identity])
                 if host_scope(source_host(location)) == "private":
                     out["non_defaults"].append(["private-source", name, identity])
             if not _deliver(winners, collisions, item, identity):

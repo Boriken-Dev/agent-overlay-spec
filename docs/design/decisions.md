@@ -98,7 +98,7 @@ digest of the source and of an installed copy agree.
 
 **Decision:** AOS names a fixed set of non-default settings (`unpinned`, `setup-network`,
 `network-not-enforced`, `no-timeout`, `env-script`, `env-passthrough`, `secret-read`,
-`env-sensitive`, `unlocked-dependencies`, `insecure-transport`). A consumer reports each one it applies, every time, by identifier,
+`env-sensitive`, `unlocked-dependencies`, `plain-transport`). A consumer reports each one it applies, every time, by identifier,
 overlay and subject, never a value; it may refuse any by its own policy.
 
 **Reason:** a user sometimes needs a setup that downloads, or an overlay that reads a token from the
