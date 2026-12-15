@@ -103,7 +103,7 @@ overlay and subject, never a value; it may refuse any by its own policy.
 
 **Reason:** a user sometimes needs a setup that downloads, or an overlay that reads a token from the
 environment. Taking the choice away pushes people to work around the consumer; reporting keeps the
-default strict and every loosening visible.
+defaults as they are and every change from them visible.
 
 **Status:** adopted.
 

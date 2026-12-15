@@ -198,7 +198,7 @@ it is still conforming. A `max_running` that is a float, even of integral value,
 
 Other keys in a harness table are that harness's own data. A consumer preserves them for display and
 MUST NOT apply them in this edition: a key that grants a permission, changes approval or sandboxing,
-or adds hooks, servers, environment or commands would let an overlay loosen the harness without any
+or adds hooks, servers, environment or commands would let an overlay change the harness's settings without any
 non-default setting being reported. Hints are suggestions: they never override the user's or the operator's
 choice, and a consumer that ignores one is still conforming.
 

@@ -240,6 +240,9 @@ The first edition, `0.1.0-draft`, a development draft open for review.
   plain `http` on a host other than loopback, or a skill fetched over plain `http` or `git://`) and not a judgement of it.
   Breaking for a consumer that matches the old identifier: no alias; the vectors in `effective.json` and `skills.json` carry
   the new one.
+- **A non-default setting is a choice that differs from the default** (security.md, terminology.md, harness.md,
+  authoring.md), stated as a fact rather than as a choice "looser" than the default; which ones a consumer accepts is
+  the user's own policy. The settings that are non-default and how each is reported are unchanged.
 - **Hooks run like a harness's own.** A `pre-tool` hook may print `decision = "allow"`; hooks combine to the
   tightest (a deny beats an ask, an ask beats an allow) and an allow never lifts the user's own refusals, so
   "tightens, never grants" and the failure cause `grant` are gone and any other decision value is an

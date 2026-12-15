@@ -49,7 +49,7 @@ cannot. A mismatched pin is a refusal, never a warning.
 
 ## Non-default settings
 
-A **non-default setting** is a choice looser than the default, declared by an overlay or made by a consumer.
+A **non-default setting** is a choice that differs from the default, declared by an overlay or made by a consumer.
 AOS does not forbid them: a user may need an overlay whose setup downloads a toolchain. It requires
 that each is **reported, never applied silently**: in a log line, a status view or the user
 interface, each time the overlay is activated, with an identifier, the overlay, and a subject (a
