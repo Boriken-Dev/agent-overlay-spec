@@ -46,6 +46,11 @@ def test_every_vector_file_is_run():
         "knowledge.json",
         "knowledge_search.json",
         "context.json",
+        "archive.json",
+        "commands.json",
+        "harness.json",
+        "requirements.json",
+        "servers.json",
     }
     assert {path.name for path in VECTORS.glob("*.json")} == run
 
@@ -485,3 +490,83 @@ def test_context(case):
     assert {key: result[key] for key in expect} == expect
     if "ignored" not in expect:
         assert result["ignored"] == []
+
+
+REQUIREMENTS = cases("requirements.json")
+
+
+@pytest.mark.parametrize("case", REQUIREMENTS, ids=ids(REQUIREMENTS))
+def test_requirements(case):
+    if case["expect"].get("valid"):
+        aos.check_requirements(case["text"], case["locked"])
+    else:
+        with pytest.raises(aos.Refused) as raised:
+            aos.check_requirements(case["text"], case["locked"])
+        assert raised.value.code == case["expect"]["error"]
+
+
+HARNESS = cases("harness.json")
+
+
+@pytest.mark.parametrize("case", HARNESS, ids=ids(HARNESS))
+def test_harness(case):
+    got = aos.harness_hints(case["manifest"], case["harness"], case.get("files", []))
+    assert strict(got) == strict(case["expect"])
+
+
+ARCHIVE = cases("archive.json")
+
+
+@pytest.mark.parametrize("case", ARCHIVE, ids=ids(ARCHIVE))
+def test_archive(case):
+    members = [dict(item, data=item.get("text", "").encode("utf-8")) for item in case["members"]]
+    if "error" in case["expect"]:
+        with pytest.raises(aos.DigestError) as raised:
+            aos.archive_digest(members)
+        assert raised.value.code == case["expect"]["error"]
+    else:
+        digest, lines = aos.archive_digest(members)
+        assert {"digest": digest, "lines": [line.decode("utf-8") for line in lines]} == (
+            case["expect"]
+        )
+
+
+SERVERS = cases("servers.json")
+
+
+@pytest.mark.parametrize("case", SERVERS, ids=ids(SERVERS))
+def test_servers(case):
+    try:
+        got = aos.server_environment(
+            case["overlays"],
+            case["requested"],
+            case.get("files", {}),
+            case["facts"],
+            case["identity"],
+            case["server"],
+        )
+    except aos.Refused as refused:
+        got = {"error": refused.code, "subject": refused.subject}
+    assert got == case["expect"]
+
+
+COMMANDS = cases("commands.json")
+
+
+@pytest.mark.parametrize("case", COMMANDS, ids=ids(COMMANDS))
+def test_commands(case):
+    got = aos.commands_of(case["overlays"], case["requested"], case["facts"])
+    assert got == case["expect"]
+
+
+NEW_MANIFESTS = [
+    pytest.param(manifest, id="%s-%s" % (name, case["id"]))
+    for name, found in (("harness", HARNESS), ("servers", SERVERS), ("commands", COMMANDS))
+    for case in found
+    for manifest in ([case["manifest"]] if "manifest" in case else case["overlays"].values())
+]
+
+
+@pytest.mark.parametrize("manifest", NEW_MANIFESTS)
+def test_the_manifests_of_these_vectors_are_valid(manifest):
+    assert aos.validate(manifest, None) == []

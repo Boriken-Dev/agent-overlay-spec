@@ -1508,6 +1508,31 @@ def digest_entries(
     return sha256_digest(b"".join(lines)), lines
 
 
+def archive_digest(members: "Iterable[dict[str, Any]]") -> "tuple[str, list[bytes]]":
+    """The tree digest of an archive's members, in the archive's order.
+
+    A member has a ``name`` as stored, a ``type`` (``file``, ``dir``, ``symlink``, ``hardlink``
+    or ``special``), a file's ``data``, and ``other_name`` when the format holds the name twice.
+    """
+    entries = []
+    seen: "set[str]" = set()
+    for member in members:
+        name, kind = member["name"], member.get("type", "file")
+        if member.get("other_name", name) != name:
+            raise DigestError("name-mismatch", name)
+        parts = (name[:-1] if kind == "dir" and name.endswith("/") else name).split("/")
+        if any(part in ("", ".", "..") for part in parts):
+            raise DigestError("invalid-name", name)
+        if kind != "dir":
+            if name in seen:
+                raise DigestError("duplicate-member", name)
+            seen.add(name)
+        kind = "symlink" if kind == "hardlink" else kind
+        components = tuple(part.encode("utf-8") for part in parts)
+        entries.append((components, kind, member.get("data", b"")))
+    return digest_entries(entries)
+
+
 def _names(components: "Iterable[bytes]") -> "list[str]":
     return [c.decode("utf-8", "replace") for c in components]
 
@@ -1814,16 +1839,66 @@ def paths_of(manifest: "dict[str, Any]", files: "Iterable[str]") -> "list[dict[s
     return default_paths(manifest, files) + _declared(manifest, "paths")
 
 
+def requirement_lines(text: str) -> "list[str]":
+    """The requirement lines as pip reads them: split at every line boundary Python's
+    ``splitlines`` knows, a comment line ended by its own line even when it ends with ``\\``,
+    the other continued lines joined, then comments and blank lines dropped."""
+    joined: "list[str]" = []
+    held = ""
+    for line in text.splitlines():
+        comment = re.match(r"\s*#", line) is not None
+        if line.endswith("\\") and not comment:
+            held += line[:-1]
+            continue
+        joined.append(held + (" " if comment else "") + line)
+        held = ""
+    if held:
+        joined.append(held)
+    lines = [re.sub(r"(?:^|\s+)#.*$", "", line).strip() for line in joined]
+    return [line for line in lines if line]
+
+
+_REQUIREMENT_NAME = r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?"
+_REQUIREMENT_CLAUSE = r"(?:===|~=|==|!=|<=|>=|<|>)\s*[A-Za-z0-9._*+!-]+"
+_REQUIREMENT = re.compile(
+    r"{name}\s*(?:\[\s*{name}(?:\s*,\s*{name})*\s*\])?\s*"
+    r"(?P<specifier>{clause}(?:\s*,\s*{clause})*)?\s*"
+    r"(?:;[A-Za-z0-9_ .'\"()<>=!~,+*-]+?)?"
+    r"(?P<hashes>(?:\s+--hash=sha256:[0-9A-Fa-f]{{64}})*)".format(
+        name=_REQUIREMENT_NAME, clause=_REQUIREMENT_CLAUSE
+    )
+)
+
+
+#: A line pip installs as a file when one of that name is in its working directory.
+_ARCHIVE_NAME = re.compile(
+    r"^[^\s\[;=<>~!]+\.(?:whl|zip|tar|tgz|tbz|txz|tlz|tar\.(?:gz|bz2|xz|lz|lzma))\s*(?:$|[\[;])",
+    re.IGNORECASE,
+)
+
+
+def check_requirements(text: str, locked: bool) -> None:
+    """Refuses a requirements file that holds a line other than a requirement, or, in a lock, a
+    requirement with no ``==`` pin or no SHA-256 hash."""
+    for line in requirement_lines(text):
+        match = _REQUIREMENT.fullmatch(line)
+        marker = line.split(";", 1)[1].split(" --hash=", 1)[0] if ";" in line else ""
+        if match is None or re.search(r"(?:^|\s)-", marker) or _ARCHIVE_NAME.search(line):
+            raise Refused("invalid-requirements", "requirements")
+        if locked and not (
+            re.match(r"==(?!=)", match.group("specifier") or "") and match.group("hashes")
+        ):
+            raise Refused("invalid-requirements", "requirements")
+
+
 def requirements_locked(text: str, path: str) -> bool:
     """Whether a requirements file is a lock: every requirement in it carries ``--hash``.
 
     A file where only some do is refused: pip would check hashes for all of them.
     """
-    hashed = []
-    for line in re.sub(r"\\\r?\n", " ", text).splitlines():
-        line = line.strip()
-        if line and not line.startswith("#"):
-            hashed.append(re.search(r"(?:^|\s)--hash[=\s]", line) is not None)
+    hashed = [
+        re.search(r"(?:^|\s)--hash[=\s]", line) is not None for line in requirement_lines(text)
+    ]
     if hashed and all(hashed):
         return True
     if any(hashed):
@@ -1921,6 +1996,83 @@ def harness_context_of(
     if _body_is_context(manifest, files):
         return [entry for entry in listed if entry != "CONTEXT.md"]
     return listed
+
+
+HARNESS_KEYS = ("context", "skills", "model", "effort", "delegate")
+
+
+def harness_hints(
+    manifest: "dict[str, Any]", harness: str, files: "Iterable[str]"
+) -> "dict[str, Any]":
+    """What a consumer reads for one harness: the recognised hints with their defaults, and the
+    keys it keeps for display and never applies."""
+    table = manifest.get("harness", {}).get(harness, {})
+    return {
+        "context": harness_context_of(manifest, harness, files),
+        "skills": table.get("skills", True),
+        "model": table.get("model"),
+        "effort": table.get("effort"),
+        "delegate": table.get("delegate"),
+        "not_applied": sorted(key for key in table if key not in HARNESS_KEYS),
+    }
+
+
+SCRIPT_INTERPRETERS = {
+    ".py": "python",
+    ".sh": "sh",
+    ".bash": "bash",
+    ".ps1": "powershell",
+    ".js": "node",
+    ".mjs": "node",
+    ".cjs": "node",
+}
+
+
+def commands_of(
+    overlays: "dict[str, dict[str, Any]]",
+    requested: "list[str]",
+    facts: "dict[str, Any]",
+) -> "dict[str, Any]":
+    """The commands the active overlays' ``scripts`` expose on an OS.
+
+    ``facts`` give the ``os``, the ``interpreters`` the consumer runs and finds, and the names it
+    would ``discover`` by itself in each overlay, which a ``scripts`` entry of that name replaces
+    and ``false`` takes away.
+    """
+    visited, _missing = resolve(overlays, requested)
+    wanted: "dict[str, list[tuple[str, str, dict[str, Any]]]]" = {}
+    for identity in composition_order(overlays, visited):
+        found = {
+            name: {"path": path}
+            for name, path in facts.get("discovers", {}).get(identity, {}).items()
+        }
+        found.update(overlays[identity].get("scripts", {}))
+        for name, entry in found.items():
+            entry = {"path": entry} if isinstance(entry, str) else entry
+            if entry is False or not os_matches(entry, facts["os"]):
+                continue
+            wanted.setdefault(name.lower(), []).append((identity, name, entry))
+    out: "dict[str, Any]" = {"commands": {}, "left_out": [], "collisions": []}
+    for same in wanted.values():
+        if len(same) > 1:
+            out["collisions"].append([[identity, name] for identity, name, _entry in same])
+            continue
+        identity, name, entry = same[0]
+        interpreter = entry.get("interpreter")
+        if interpreter is None:
+            interpreter = SCRIPT_INTERPRETERS["." + entry["path"].rsplit(".", 1)[1]]
+        if interpreter not in facts["interpreters"]:
+            out["left_out"].append([identity, name, interpreter])
+            continue
+        script = resolve_path(facts["roots"][identity], entry["path"], facts["os"] == "windows")
+        out["commands"][name] = {
+            "overlay": identity,
+            "interpreter": interpreter,
+            "script": script,
+        }
+    out["left_out"].sort()
+    out["collisions"].sort()
+    return out
 
 
 def skill_name(entry: Any) -> Any:
@@ -3543,6 +3695,39 @@ def process_environment(
     )
     _own_variables(env, identity, facts)
     return env.values
+
+
+def server_environment(
+    overlays: "dict[str, dict[str, Any]]",
+    requested: "list[str]",
+    files: "dict[str, Any]",
+    facts: "dict[str, Any]",
+    identity: str,
+    server: str,
+) -> "dict[str, Any]":
+    """The environment one stdio MCP server starts with, and the variables not granted to it.
+
+    The session's environment and the overlay's own ``AOS_OVERLAY_*`` variables, then
+    ``env_passthrough``, a granted value being one no placeholder reads, then ``env``: its text is
+    substituted against all of those, and no entry sees another."""
+    env, _active = _session_environment("session-start", overlays, requested, files, facts)
+    _own_variables(env, identity, facts)
+    declared = overlays[identity]["mcp"]["servers"]
+    entry = next(item for item in declared if item["name"] == server)
+    host = Environment(facts.get("host_env", {}), env.windows)
+    ungranted = set()
+    for name in entry.get("env_passthrough", []):
+        value = host.get(name)
+        if name not in facts.get("grants", {}).get("env", []):
+            ungranted.add("env:" + name)
+        elif value is not None:
+            env.set(name, value, secret=True)
+    for value in entry.get("env", {}).values():
+        if isinstance(value, dict) and ("provider" in value or "secret" in value):
+            if not granted(value, facts):
+                ungranted.add(reference_name(value))
+    _apply_mapping(env, entry.get("env", {}), facts, facts["roots"][identity], [])
+    return {"env": env.values, "ungranted": sorted(ungranted)}
 
 
 # --------------------------------------------------------------------------------------------
