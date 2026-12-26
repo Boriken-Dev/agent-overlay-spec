@@ -75,7 +75,8 @@ with an `id`, its input and an `expect`.
 
 This repository runs every vector through a small Python reader (`tests/aos_reference.py`,
 `python -m pytest`). The [coqui-aos](https://github.com/Boriken-Dev/coqui-aos) readers, written apart from it
-in Rust, Python, TypeScript and Dart, run them too, the name rules and refusals of `digest.json` included,
+in Rust, Python, TypeScript and Dart, run those for reading, validation, names and digests too, the name
+refusals of `digest.json` included,
 and the digests were also checked with a shell implementation. A vector that disagrees with the text is a
 bug in the vector.
 
