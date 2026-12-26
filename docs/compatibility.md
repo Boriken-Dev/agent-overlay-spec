@@ -1,171 +1,119 @@
 # Compatibility and open decisions
 
-This page compares the specification with dotagents 0.8.3, the reference implementation, from its
-source and tests, for [`OVERLAY.md`, YAML and named skills](#overlaymd-yaml-and-named-skills) with
-dotagents 0.9.0 and Canoa, and for [hooks](#hooks) with dotagents 0.9.1 and Canoa. "Proposed" in the specification means no implementation reads the field yet;
-the table below is the list an implementation works from.
+This page compares the specification with [dotagents](https://github.com/jose-pr/dotagents), the reference
+implementation, as its `main` branch stood on 2026-12-26 (commit `075126c`, after release 0.9.3), from its
+source, tests and guides, and with Canoa where the two differ. What only `main` does and release 0.9.3 does
+not is said. An implementation works from the **Differs** entries: everything else is as specified.
 
 ## What dotagents does and what AOS declares
 
-| Topic | dotagents 0.8.3 | AOS |
+| Topic | dotagents | Against AOS |
 | --- | --- | --- |
-| Manifest | `overlay.toml`, TOML only; a small hand reader when no TOML library imports | `OVERLAY.md`, front matter (YAML by default) and body, or `overlay.cfg`: TOML by default, `#!json` / `#!yaml` on the first line; both refused; static; one data model |
-| Ordinary fields | Tolerant: a wrong type becomes the default, with a warning | A validator refuses; a consumer applies nothing of an invalid manifest |
-| `name`, `description`, `requires`, `routing`, `rules`, `priority` | As specified | Unchanged (Core) |
-| Root variable | `<NAME>_OVERLAY_ROOT`, set only when unset | Always set to the root the consumer exposes |
-| Defaults | By file name, always on | On unless `[defaults]` turns one off (`bin`, `lib`, `env`, `env_scripts`, `setup`, `deps`, `context`, `skills`, `rules`); declared entries add to them, and one naming a default's file or directory replaces it |
-| `PATH` | Every overlay's `bin/` prepended, whether it exists or not | `bin/` prepended by default, only when it holds a file; with the separator of the OS |
-| `PYTHONPATH` | An existing `lib/` prepended | **Changed:** `lib/python/` prepended by default; a bare `lib/` means nothing |
-| `NODE_PATH` | Not set | `lib/node/` prepended by default, then the overlay's installed Node.js packages |
-| Rules | Only the files `rules` lists | `rules/<name>.md` by default, in path order |
-| Environment values | `env.py` / `pre.env.py` executed, `env` / `pre.env` sourced by bash, by file name | `env`, `env_files` (`aos` documents or `dotenv`), secret references. By default the root `env` is read as `dotenv` and one `env.<ext>` runs, chosen by runtime; `pre.env*` means nothing |
-| A plain `env` file | Sourced by bash: `$(...)`, `$NAME` and shell code run | **Changed:** read as `dotenv`; `${NAME}` and its operators substituted line by line, single-quoted values kept as written, nothing run |
-| Substitution | None of its own: bash expands what it sources; `overlay.toml` strings are literal | Every env value written as text (in `env`, `aos` and `dotenv` files, MCP `env`) substituted when set, in the order of application, against the environment as it stands; an undefined name is an error; a variable holding a secret is never read; see [Substitution with tplx](#substitution-with-tplx) |
-| `local.env` | Read from the project's own store, never from an overlay | Not an overlay file: a consumer's own scope, outside the format |
-| Secrets | MCP `env_passthrough` and `headers_env` read the host environment | Secret references by provider and key, or by name; `env` provider reads are reported |
-| Setup | `setup.py` by file name, under dotagents' Python, cwd the installed copy, on every add and sync | `setup` variants per OS with an interpreter, a timeout (300 s default), a network need; by default one root `setup.<ext>`, chosen by runtime and taken to need the network; output into `AOS_OVERLAY_STATE` |
-| Setup phases | No argument; run on every add and every sync, never on remove | The same runs, with the phase first, before `args`, and in `AOS_SETUP_PHASE`: `install` on the first add, `sync` on every sync whether or not the digest changed, `remove` on removal (its failure reported, the removal done anyway); a consumer with no sync of its own runs `sync` when the digest differs from the record |
-| `setup_timeout` | Top-level integer | `timeout` in each `setup` variant |
-| Dependencies | A root `requirements.txt` by file name into one Python environment per store | **Changed:** `lib/python/requirements.txt` and `lib/node/package.json` by default, or a file `runtime.python` / `runtime.node` names; installed at `install` and every `sync`, before setup; pinned by hashes or `package-lock.json`, an unpinned file reported; into the scope's shared environment (as dotagents' per-store one), a named one, or the overlay's own; conflicting pins block the overlays involved |
-| Runtime probing | None | `runtime.os`, `runtime.commands`, interpreter and version probes before placement |
-| Context | Root `CONTEXT.md` by file name | The body of `OVERLAY.md`, or the same, by default, then the `context` list and per-harness `context` |
-| Templating | Expands `<NAME>_OVERLAY_ROOT` in context output; no other name | `${AOS_OVERLAY_ROOT}`, `_STATE`, `_NAME`, `_SCOPE`, `AOS_PROJECT_ROOT` and declared `options` in context and bundled skill bodies, when served; other text left as written; a sensitive option never |
-| Knowledge | None served by name; files are read by the agent as it can | `kb_list` and `kb_read` over MCP in every consumer, `kb_search` where it can, expanded markdown (`${}` and `@path` includes) by default, `#!markdown`, `#!raw` and the real `envsubst` and Mustache with their options by a first-line shebang, `[knowledge] serve` as a hint |
-| Skills | Every `skills/*/SKILL.md` published | The same by default, for skill names, plus the `skills` list: bundled, named or sourced |
-| Scripts | `bin/*.py` and `[scripts]` strings, run under Python | `[scripts]` only: strings by extension, or `{ path, interpreter, os }`; `bin/` is on `PATH`, and a file in it is no command by default |
-| MCP stdio | Working directory inherited from the gateway; `env` strings | Working directory the overlay root; `env` values may be references |
-| Harness hints | None | `[harness.<id>]`: `context`, `skills`, `model`, `effort` |
-| Source form | `<location>[@<ref>][#<path>]`, registries, URI schemes | The same form, specified, with vectors |
-| Registries and catalogs | A registry: by extension (`.json`, `.toml`, `.yaml`, `.yml`), its `overlays` mapping or the whole document, every entry a non-empty source string, or the registry is refused | A [catalog](spec/v0/catalog.md#catalogs): the registry with `overlays` is its minimal form, which dotagents reads; the full form adds table entries (`source`, `ref`, `pin`, `description`, `about`) and catalog-level `name`, `description`, `homepage`, which dotagents does not read: one table entry makes it refuse the whole file. Several catalogs by label, a shared name qualified, never picked silently |
-| Store metadata | None; an `[about]` table would be an unknown key, ignored | `[about]`: `summary`, `icon` (PNG or WebP), `homepage`, `repository`, `license`, `authors`, `tags`; informational, never applied |
-| Integrity | A SHA-256 per installed file in its install record; no tree digest, no pin | The tree digest, pins checked at install and at each activation, a mismatch refuses |
-| Installed copy | Keeps `.dotagents-install.json` and setup output inside the overlay directory | The copy stays as verified; state goes to `AOS_OVERLAY_STATE`, one directory per identity and OS kept across syncs |
-| Non-default settings | Not reported | Fourteen identifiers reported each time, never silently; `unpinned` and `plain-transport` cover a skill from elsewhere too |
-| Secret grants | `env_passthrough` and `headers_env` pass any named host variable | A reference resolves only when the consumer's configuration grants it to that overlay |
-| Reserved variables | An overlay's `env.py` can set any variable, another overlay's root included | `AOS_*`, `*_OVERLAY_ROOT`, `*_OVERLAY_STATE` cannot be set by an overlay |
-| Relative paths | `[scripts]` paths checked; rules paths checked for containment | One rule for every path and digest member: no excluded or device names in any case, no trailing dot or space, no `:` or control characters |
-| Source safety | Refuses a location or ref starting with `-` | Also refuses `::`, a host starting with `-`, other schemes, and a `#path` that is not a relative path |
-| Processes per overlay | One environment for every overlay's processes | The same: every overlay's setup, scripts, hooks and servers get the session's environment |
+| Manifest | `OVERLAY.md` (on `main`) or `overlay.cfg`, in TOML, JSON or YAML; both together refused; an `overlay.toml` is not read, and a warning names it | As specified |
+| An invalid manifest | Ignored whole with a warning, its files still listed; `overlays add` refuses the overlay | As specified |
+| Core fields, root variable, [defaults](spec/v0/package.md#defaults) | Applied | As specified |
+| `env`, `env_files`, `paths`, substitution, order of application | Applied, overlay by overlay | As specified |
+| Env scripts | Run with the specified protocol and timeout for every active overlay, each run reported, unless the store says `env_scripts = false` | **Differs:** AOS runs them only at the digest the user [allowed](spec/v0/hooks.md#off-until-allowed); dotagents does not ask |
+| Secret references | Resolved when the store's configuration grants them: `env`, `file` and named secrets | As specified |
+| Session variables | `AGENTS_HOST`, `AGENTS_HARNESS`, `AGENTS_VENDOR`, `AGENT`, `AGENTS_MODEL`, `AGENTS_PROJECT_ROOT`; `AGENTS_HOST` on `main` | As specified: it knows no account |
+| Setup | Variants, default scripts, phases, state directory and record; a timeout the user may override | As specified; it cannot deny the network and reports `network-not-enforced` each time, where it [may say it once](spec/v0/security.md#said-once) |
+| Dependencies | `lib/python/requirements.txt`, `lib/node/package.json` or the declared files, into shared, named and isolated environments rebuilt from their members' files | As specified, but the lines of a requirements file, below |
+| Runtime probing | OS, commands, interpreters and versions, before an install | As specified |
+| Context and harness hints | The body of `OVERLAY.md` or `CONTEXT.md`, listed files, a harness's `context` and `skills = false`; `model` and `effort` shown; `delegate` not read | As specified: a hint may be ignored |
+| Templating | The five `AOS_` names and `options` in context (on `main`) | As specified; skills are published as files, so their bodies are not templated |
+| Project context files | `AGENTS_DIR` and `AGENTS_CONTEXT` are not read | An extension it does not claim |
+| Knowledge | No `kb_*` tools | **Differs:** AOS [requires](spec/v0/knowledge.md) `kb_list` and `kb_read` of a consumer that runs a session whose harness can connect to an MCP server |
+| Skills | Bundled ones published; ones from elsewhere fetched from Git after one yes (on `main`); names resolved by the catalogs given with `--skill-catalog` | As specified; a source that is a plain web URL is reported as not delivered |
+| Commands | A launcher for each `python` entry of `[scripts]`, first on `PATH`; an entry of another interpreter refuses the overlay | As specified; it [may](spec/v0/commands.md#a-command-that-cannot-run) leave the command out instead |
+| MCP servers | Started in the overlay root with six base variables, the overlay's root variable, granted variables and `env` | **Differs:** AOS gives a server the [session's environment](spec/v0/environment.md#order-of-application), and the text of its `env` reads it. Text that names a variable of an overlay fails |
+| `mcp.skills` | The server's tools are listed under the skill's name, and the skill is published too | Allowed, but AOS recommends [one of the two](spec/v0/mcp.md#one-capability-one-way-in) |
+| Hooks | Fired through Claude Code and Codex, `pre-env` on every harness; installing an overlay allows its hooks at that digest | As specified: [below](#hooks) |
+| Sources and registries | The source form; a registry in JSON, TOML or YAML, its entries strings or tables; other URI schemes and archives with an optional package; the first repository that offers a name wins | As specified for the form. A registry with no `overlays` table is dotagents' own; `about` is not read |
+| Integrity | The tree digest in the install record; pins checked at an install and at each activation; a pinned copy holding an excluded entry refused | As specified; it [may](spec/v0/integrity.md#installed-copies) remove such an entry first |
+| Non-default settings | One line for each activation, naming variables and paths | **Differs** in one name: it reports `insecure-transport` for `plain-transport` |
+| Processes of an overlay | Setup, hooks and commands get the finished stack, an env script the stack at its step (on `main`; before, their own overlay's values) | As specified, but MCP servers, above |
+
+**The lines of a requirements file.** AOS refuses every line that is not a requirement, as pip reads lines.
+The `requirements.json` vectors hold cases that readers written before them miss: a path or an archive's
+file name, an option with one dash after a requirement, a lock line with no SHA-256 hash, and an option
+that follows a comment ending in `\` or at a line boundary other than `LF`. Until a consumer passes them,
+its user reads the requirements file of an overlay from elsewhere before installing it.
 
 ## `OVERLAY.md`, YAML and named skills
 
-What two consumers do with each of these until they read it, from dotagents 0.9.0 (its tag) and
-Canoa's readers (`crates/canoa-host` and `app/lib/profile/`, read and run on 2026-11-05):
+dotagents on `main` and Canoa read `OVERLAY.md`, YAML manifests and `skills` that name skills from
+elsewhere. **dotagents 0.9.3 and earlier releases do not**, and what one of those does with each is:
 
-| An overlay with | dotagents 0.9.0 | Canoa | Says so? |
-| --- | --- | --- | --- |
-| `skills` naming a name with no directory | `overlays add` refuses it: `missing-skill` | Not applied: `missing-skill` | **Yes**: a refusal, and the overlay is not applied without the skill |
-| `skills` with a table | `overlays add` refuses it: `pattern` | Not applied: `schema` | **Yes**: a refusal |
-| `#!yaml` in `overlay.cfg` | Reads it, within the same restrictions, with its `yaml` extra; without it, `unsupported-format` | `unsupported-format`, by name | **Yes** where it does not read it |
-| A `.yaml` or `.yml` catalog | Reads it | `unsupported-format` | **Yes** where it does not read it |
-| `OVERLAY.md` and no `overlay.cfg` | No manifest: its front matter is not read, and the conventional files apply | The same | **No** |
-| A body in `OVERLAY.md` | Not context; `CONTEXT.md` still is | The same | **No** |
-| `OVERLAY.md` beside `overlay.cfg` | Reads `overlay.cfg`, not refused | The same | **No** |
-| A catalog with `skills` | Reads `overlays` and takes no skill from it; with `skills` alone, it offers nothing | Reads `overlays`; with `skills` alone, `not-a-catalog` | Nothing depends on it: neither resolves a name, and each refuses a manifest naming one |
-| A context file opening `--- ` or closing `... `, with blanks after the fence | dotagents: no front matter, the block is context | Canoa: the same | **No**, and it only affects a file written that way |
+| An overlay with | dotagents up to 0.9.3 | Says so? |
+| --- | --- | --- |
+| `skills` naming a name with no directory | `overlays add` refuses it: `missing-skill` | **Yes** |
+| `skills` with a table | `overlays add` refuses it: `pattern` | **Yes** |
+| `#!yaml` in `overlay.cfg` | Reads it with its `yaml` extra; without it, `unsupported-format` | **Yes** where it does not read it |
+| `OVERLAY.md` and no `overlay.cfg` | No manifest: its front matter is not read, and the conventional files apply | **No** |
+| A body in `OVERLAY.md` | Not context; `CONTEXT.md` still is | **No** |
+| `OVERLAY.md` beside `overlay.cfg` | Reads `overlay.cfg`, not refused | **No** |
 
-**A named skill is never lost silently while it is in `overlay.cfg`.** Both consumers refuse such an
-overlay outright, rather than applying it without the skill. Neither fetches yet, so an author who needs
-either to run an overlay today bundles the skill.
+**A named skill is never lost silently while it is in `overlay.cfg`**: such a release refuses the overlay
+rather than applying it without the skill.
 
-**`OVERLAY.md` is the one silent case, and no text here can close it for software already released.**
-To a consumer from before this amendment `OVERLAY.md` is a file with no meaning, so it applies the
-overlay as having no manifest: `requires`, `skills`, `env`, `setup`, everything in the front matter, is
-absent, with no word said. So:
+**`OVERLAY.md` is the one silent case, and no text here can close it for software already released.** To a
+consumer from before it, `OVERLAY.md` is a file with no meaning, so the overlay applies as having no
+manifest: `requires`, `skills`, `env`, `setup`, everything in the front matter, is absent, with no word said.
+So an overlay that needs anything its manifest declares stays `overlay.cfg` while it serves users of such a
+release. An `OVERLAY.md` that declares nothing, a name and a body, loses its name and leaves its body unread.
 
-- **Authors:** an overlay that needs anything its manifest declares stays `overlay.cfg` until the
-  consumers it serves read `OVERLAY.md`. In particular, an overlay naming skills from elsewhere is in
-  `overlay.cfg`, where every consumer above refuses what it cannot do. An `OVERLAY.md` that declares
-  nothing, a name and a body, loses its name and leaves its body unread.
-- **Consumers:** a consumer's next release either reads `OVERLAY.md`, or
-  [says so of an overlay that holds one](spec/v0/manifest.md) and refuses it. dotagents and Canoa have
-  this as their first step.
-
-Moving a consumer takes, in order: the split and its vectors (`front_matter.json`), a YAML reader within
-the [subset](spec/v0/manifest.md#restricted-yaml) (Canoa's refuses YAML today, and its 19 YAML reading
-vectors become ones it runs), `skills` as names and tables with the rule of
+A consumer moving to it takes, in order: the split and its vectors (`front_matter.json`), a YAML reader within
+the [subset](spec/v0/manifest.md#restricted-yaml), `skills` as names and tables with the rule of
 [what it flags](spec/v0/skills.md#declaring-skills), then fetching, or reporting each skill as
-[not delivered](spec/v0/skills.md#a-consumer-that-does-not-fetch). Two consumers' front matter readers
-differ today, as the vectors now show: one takes a closing `...` and blanks after a fence and another
-only `---`, and dotagents splits lines on more than a line feed (a form feed, U+2028).
+[not delivered](spec/v0/skills.md#a-consumer-that-does-not-fetch). Until then it
+[says so of an overlay that holds one](spec/v0/manifest.md), or refuses it.
 
 ## Hooks
 
-Neither consumer fires an overlay's hooks yet. What each does with an overlay that has them, from
-dotagents 0.9.1 (its tag, its validator run on each case) and Canoa's readers (`crates/canoa-host` and
-`app/lib/profile/`, read on 2026-11-06):
+dotagents fires overlays' hooks since 0.9.2, through the harness's own hooks; Canoa fires them over the Agent
+Client Protocol, and through Claude Code's own hooks for what the protocol does not show. Each passes the
+`hooks.json` vectors for what it does, answers the harness itself, never with a hook's own output, and
+reports what it cannot fire (`hook-unsupported`, `hook-partial`) or apply (`hook-not-applied`,
+`hook-ask-denied`).
 
-| An overlay with | dotagents 0.9.1 | Canoa | Says so? |
+| Event | dotagents, Claude Code | dotagents, Codex | Canoa |
 | --- | --- | --- | --- |
-| `hook.<ext>` and no manifest | A file with no meaning: nothing runs | The same | **No** |
-| `[hooks]` in `overlay.cfg` | An unknown top-level key: valid, kept, not applied | The same | **No** |
-| `hooks` in `OVERLAY.md`'s front matter | Its front matter is not read at all ([above](#overlaymd-yaml-and-named-skills)) | The same | **No** |
-| `[defaults] hooks = false` | An unknown key of `defaults`: the manifest is invalid, ignored whole with a warning, and `overlays add` and `sync` refuse it | Invalid: not applied | **Yes**: a refusal |
-| `hooks` under `[harness.<id>]` | Kept, never applied | The same | Nothing is lost: AOS never applies it either |
+| `pre-env` | Itself, as it builds the environment | Itself | Itself, before it starts the agent |
+| `session-start` | Context, and variables for Bash | Context | New, loaded and resumed sessions: context; Claude Code's start after a compaction |
+| `session-end` | Fired, not after a kill | Fired, not after a kill | Its own close, or the end of the connection |
+| `prompt` | Context, block | Context, block | Context, block |
+| `turn-end` | Fired | Fired | Fired |
+| `cd` | Variables | Cannot | Claude Code only |
+| `pre-compact` | Context, block | Block | Claude Code only: block |
+| `pre-tool` | Deny, ask, allow with a rewritten input, context | Deny, context; an ask applied as deny; an allow not applied | The calls the harness asks about: deny, allow, ask |
+| `post-tool` | Context, for calls that succeeded | Context | Context, in the next prompt |
 
-**A hook is dropped silently by both today**, which [Hooks](spec/v0/hooks.md) forbids of a consumer
-that knows the field: it MUST say so of an overlay that declares `hooks` or holds a `hook.<ext>`, and a
-consumer that fires hooks MUST report each Core event it cannot fire on a harness (`hook-unsupported`),
-never skipping one. So, until each consumer fires them:
+On any other harness dotagents fires `pre-env` alone and reports the rest.
 
-- **Authors:** a hook that is a guard (`on_failure = "refuse"`) protects nothing under either consumer.
-  An overlay whose safety depends on one says so in its context, where every consumer shows it, and its
-  author does not rely on it until the consumers it serves fire hooks. A hook that only adds context
-  loses only that.
-- **Consumers:** the next release of each reads `hooks` and `hook.<ext>`, lists them before installing,
-  and either fires them, allowed at the digest, or reports every one as not run. A consumer that fires
-  only some events reports the others per harness. Neither claims an event it does not fire.
+**When the hooks are allowed.** AOS keeps an overlay's hooks off until the user allows them at its digest, and
+leaves to the consumer how it asks. dotagents takes installing or syncing an overlay as that yes, says which
+hooks are on, and turns them off when the files change by any other way; `--no-hooks` installs without them,
+and a server started with `dotagents mcp --strict` never allows any. Canoa asks for a yes that names the
+digest, in its configuration or for one session.
 
-What a consumer could fire through each harness, from the measurements behind the event classes
-([decision 25](design/decisions.md)): Claude Code 2.1.318 and Codex 0.166.0 run on Windows with a
-stand-in model, and what Canoa's ACP client sees. Gemini CLI and Pi were read from their documentation
-only.
+**Env scripts** come [under the same allowance](spec/v0/environment.md#env-scripts) in AOS and in Canoa.
+dotagents runs them with no allowance, so an author whose overlay computes its environment in a script
+should expect the extra yes from other consumers, on first use and on every update.
 
-| Event | dotagents, through Claude Code | dotagents, through Codex | Canoa, over ACP |
-| --- | --- | --- | --- |
-| `pre-env` | Itself, before it starts the harness | Itself | Itself, before it starts the agent |
-| `session-start` | `SessionStart`: context and variables (Bash; plain values only for PowerShell) | `SessionStart`: context; no variables | Its own `new`, `load` and `resume`; context on `new` only |
-| `session-end` | `SessionEnd`, not after a kill | `SessionEnd`, not after a kill | Its own close, or the agent's process ending |
-| `prompt` | `UserPromptSubmit`: context, block; not for slash commands | `UserPromptSubmit`: context, block | Every prompt is its own: context, block |
-| `turn-end` | `Stop` | `Stop` | The prompt's stop reason |
-| `cd` | `CwdChanged`: variables, after the hook ends | None: reported | None: reported |
-| `pre-compact` | `PreCompact`: instructions to the summary, block | `PreCompact`: block, no context | None: reported |
-| `pre-tool` | `PreToolUse`: deny, ask, context; variables only through the loader, which makes a call ask unless the tool is allowed whole | `PreToolUse`: deny, context; `ask` applied as deny; no variables, since a rewrite needs an approval | Only calls the harness asks about: deny; the rest reported |
-| `post-tool` | `PostToolUse`: context | `PostToolUse`: context | `tool_call_update`: context only in the next prompt |
-
-dotagents' own hooks are another matter: it wires Claude Code's `SessionStart` and, on request,
-`PreToolUse` itself to load the environment. Its PowerShell loader in 0.9.0 answered `allow` with the
-rewritten call, which Claude Code took as an approval: calls that would have asked ran unasked, and under
-`dontAsk` calls that would have been refused ran. Since 0.9.1 it rewrites the call with no decision, so
-the permission system decides, and a call asks unless `PowerShell` is allowed whole. That is the loader
-[Hooks](spec/v0/hooks.md#variables) requires. A store's own `pre.env*` files still run before
-every overlay's environment, which is what a scope's own `pre-env` hook will replace.
-
-**Env scripts are gated by the same allowance as hooks** ([Env scripts](spec/v0/environment.md#env-scripts)).
-dotagents 0.9.1 and Canoa run an overlay's `env.py` as soon as it is activated, with no allowance; a consumer
-that follows this edition runs none until the user allows the overlay's digest, and reports
-`env-script-not-allowed` meanwhile. An author whose overlay computes its environment in a script should expect
-the extra yes on first use and on every update.
+**A guard protects only where it runs.** An overlay whose safety depends on a hook with
+`on_failure = "refuse"` says so in its context, where every consumer shows it. dotagents before 0.9.2 reads an
+overlay with hooks as if it had none and does not say so.
 
 ## dotagents conventions that are not defaults
 
-- **`bin/` when absent.** dotagents puts every overlay's `bin/` on `PATH` even when it does not
-  exist, so a directory created later is found without rebuilding the environment. A default
-  applies only when `bin/` holds a file: an entry that names nothing is noise on every search, and
-  a directory that appears after the digest was checked is not what was pinned.
-- **`bin/*.py` launchers.** dotagents makes a command for every top-level `bin/<name>.py`. A
-  consumer exposes commands only for `scripts` entries: two overlays exposing the same command
-  name is an error, and a default must not turn two overlays that declare nothing into an error.
-  The program is still on `PATH`.
-- **`requirements.txt` at the root.** dotagents installs a root `requirements.txt` by name. AOS
-  reads it from `lib/python/requirements.txt`, beside the modules that import it, and keeps
-  `lib/<runtime>/` for each runtime's manifest. An unpinned file installs whatever the index
-  serves that day, so it is reported as `unlocked-dependencies`.
-- **`pre.env.py`, `pre.env`.** dotagents runs them in a tier before every overlay's `env`. AOS has
-  one env-script step per overlay, in composition order; an earlier step is a lower `priority`.
-- **`cmds/`.** dotagents' own command modules, Implementation-Specific.
-- **Arguments.** dotagents passes `--level <level>` to `env.py`; a default env script gets none, and
-  a default setup only its phase.
+- **`cmds/`.** dotagents' own command modules, Implementation-Specific. A program for every consumer is a
+  [command](spec/v0/commands.md#scripts).
+- **A store's own files.** `pre.env*`, `env.py`, `env` and `local.env` in a store are the user's, outside every
+  overlay; in an overlay, `pre.env*` and `local.env` mean nothing, and a `pre-env` hook takes their place.
+- **`bin/*.py`.** A file in `bin/` is on `PATH` and is no command: two overlays exposing the same command
+  name is an error, and a default must not turn two overlays that declare nothing into one.
+- **A bare `lib/`, a root `requirements.txt`.** They mean nothing by their name, in dotagents since 0.9.0 as in
+  AOS: `lib/python/` and `lib/python/requirements.txt` do, and `lib/<runtime>/` is kept for each runtime.
 - **A registry without `overlays`.** dotagents also reads a document that is itself the mapping of
   names to sources. A catalog always has an `overlays` table, so a reader tells a catalog from any
   other document, and a top-level key such as `name` is never taken for an overlay.
@@ -173,6 +121,8 @@ the extra yes on first use and on every update.
   offers it, in its own order. AOS lets a consumer follow an order of catalogs only when the user
   configured it for this, and report which catalog it took; otherwise a name two catalogs offer is
   ambiguous.
+- **Your additions.** A file at the same path in the store extends an overlay's file for the agent. That is a
+  rule between dotagents and its user, and nothing of the overlay.
 
 ## Substitution with tplx
 
@@ -226,6 +176,8 @@ cover both.
 - Some MCP clients and harnesses handle credentials, inherited environment and skills differently;
   a consumer reports what it could not apply.
 - URI source schemes depend on optional dependencies in dotagents.
+- A `routing` entry that holds a line equal to dotagents' own block marker would end the block it writes; the
+  [rule](spec/v0/composition.md) is a recommendation, and dotagents does not check it.
 
 ## Proposals for a future edition
 

@@ -42,14 +42,14 @@ manifest declares adds to the defaults.
 | --- | --- | --- | --- |
 | `bin` | `bin/` prepended to `PATH` | [`paths`](environment.md#path-additions) | Optional Extension |
 | `lib` | `lib/python/` prepended to `PYTHONPATH`, `lib/node/` to `NODE_PATH` | [`paths`](environment.md#path-additions) | Optional Extension |
-| `env` | the file `env` at the root, read as [`dotenv`](environment.md#env-files) | [`env_files`](environment.md#env-files) | Optional Extension, **Proposed** |
+| `env` | the file `env` at the root, read as [`dotenv`](environment.md#env-files) | [`env_files`](environment.md#env-files) | Optional Extension |
 | `env_scripts` | one `env.<ext>` at the root, [chosen by runtime](runtime.md#default-scripts) | [`env_scripts`](environment.md#env-scripts) | Optional Extension |
 | `setup` | one `setup.<ext>` at the root, chosen the same way, taken to need the network | [`setup`](runtime.md#setup) | Optional Extension |
-| `deps` | `lib/python/requirements.txt` and `lib/node/package.json` installed at `install` and `sync`, before setup | [`runtime`](runtime.md#dependencies) | Optional Extension, **Proposed** |
+| `deps` | `lib/python/requirements.txt` and `lib/node/package.json` installed at `install` and `sync`, before setup | [`runtime`](runtime.md#dependencies) | Optional Extension |
 | `context` | the [body](manifest.md#overlaymd) of `OVERLAY.md` when it has one, otherwise `CONTEXT.md` at the root | [`context`](harness.md#context) | Optional Extension |
 | `skills` | every `skills/<name>/SKILL.md` whose `<name>` is a skill name | [`skills`](skills.md#declaring-skills) | Optional Extension |
-| `rules` | every `rules/<name>.md` directly in `rules/`, ordered by path bytes | [`rules`](composition.md#merging) | Core, **Proposed** |
-| `hooks` | one `hook.<ext>` at the root, chosen the same way, at `pre-env`, `session-start`, `session-end`, `turn-end`, `cd` and `pre-compact` | [`hooks`](hooks.md#hooks) | Optional Extension, **Proposed** |
+| `rules` | every `rules/<name>.md` directly in `rules/`, ordered by path bytes | [`rules`](composition.md#merging) | Core |
+| `hooks` | one `hook.<ext>` at the root, chosen the same way, at `pre-env`, `session-start`, `session-end`, `turn-end`, `cd` and `pre-compact` | [`hooks`](hooks.md#hooks) | Optional Extension |
 
 A path is **present** when the overlay holds a file there that is a member of its
 [tree digest](integrity.md#tree-digest): `bin/` is present when a file is under it at any depth,

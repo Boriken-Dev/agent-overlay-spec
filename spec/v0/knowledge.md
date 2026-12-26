@@ -1,6 +1,6 @@
 # Knowledge served through MCP
 
-**Core, Proposed**, and **Optional Extension, Proposed** for search. Every consumer that runs an agent
+**Core**, and **Optional Extension** for search. Every consumer that runs an agent
 session with overlays active serves those overlays' knowledge to the agent over
 [MCP](https://modelcontextprotocol.io/specification/) by relative path: two tools every such consumer
 offers, `kb_list` and `kb_read`, and a third, `kb_search`, that it MAY offer. A consumer with no session
@@ -11,8 +11,8 @@ definitions, references. Putting all of it in the context costs every turn, and 
 read what it needs. The tools make the overlay's own layout the interface: a path an author wrote in a
 routing line, a rule or another file is the path the agent reads.
 
-> **Status:** no implementation serves knowledge yet. Canoa serves the three tools from an index of its own
-> and is the model for the result shapes; the coqui-aos readers implement the handlers and the vectors.
+> **Status:** Canoa serves the three tools over the overlays of a session, through the coqui-aos handlers that
+> pass these vectors. dotagents serves none.
 
 AOS fixes what the tools take and return, what they refuse and how, and the order of every list. It does not
 fix a transport, how a consumer starts its server, how a passage is ranked, or which model answers a search.
@@ -457,7 +457,7 @@ and `invalid-arguments` for a context that is not usable.
 
 ## Search
 
-**Optional Extension, Proposed.** A server that can find passages offers `kb_search`. It **declares its modes**,
+**Optional Extension.** A server that can find passages offers `kb_search`. It **declares its modes**,
 and a mode is how a query is matched:
 
 | Mode | Matches |

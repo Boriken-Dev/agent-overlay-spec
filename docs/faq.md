@@ -64,8 +64,8 @@ consumer reports.
 
 ## Will my existing dotagents overlay need migration?
 
-Rename `overlay.toml` to `overlay.cfg`, or move its fields to `OVERLAY.md`'s front matter once your
-consumers read it. `bin/`, `skills/`, `CONTEXT.md`, `env.py` and `setup.py`
+Rename `overlay.toml` to `overlay.cfg`, or move its fields to `OVERLAY.md`'s front matter, which every
+release of your consumers must read first. `bin/`, `skills/`, `CONTEXT.md`, `env.py` and `setup.py`
 keep working by default, and Python modules move from `lib/` to `lib/python/`. Three more things
 change: a plain `env` file is read as `dotenv`, with `${NAME}` substituted,
 rather than sourced by bash, `pre.env` files mean nothing by name (a `pre-env` hook takes their

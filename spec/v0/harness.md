@@ -1,6 +1,6 @@
 # Context and harnesses
 
-**Optional Extension, Proposed.** An overlay can add text to an agent's initial context, and give
+**Optional Extension.** An overlay can add text to an agent's initial context, and give
 hints that apply to one harness (the agent program: an editor agent, a command-line agent, an
 orchestrator).
 
@@ -33,13 +33,13 @@ An operator chose to give the overlay to the agent, so the text is instruction, 
 consumer still marks where each file came from. An overlay can ask that its `rules` and `context` files be
 [served](knowledge.md#the-hint) instead.
 
-> **Status:** dotagents adds the overlay root's `CONTEXT.md` to the context it assembles, without its
-> front matter, and expands `<NAME>_OVERLAY_ROOT` placeholders in output that is not written to a file.
-> It reads neither `context` nor the body of an `OVERLAY.md`.
+> **Status:** dotagents adds the body of `OVERLAY.md` or `CONTEXT.md`, the listed files and the harness's own,
+> without their front matter, and expands `<NAME>_OVERLAY_ROOT` placeholders in output that is not written to
+> a file.
 
 ## Templating
 
-**Optional Extension, Proposed.** An overlay's text can name its own files and read its own settings.
+**Optional Extension.** An overlay's text can name its own files and read its own settings.
 The consumer replaces `${NAME}` in the text it hands the agent, as Claude Code does for a skill's body
 and Gemini CLI and Codex do for a command's or a prompt's, once, when it loads it.
 
@@ -206,3 +206,6 @@ An overlay's code runs at a session's events by one route, [Hooks](hooks.md): th
 `hook.<ext>`, listed before installing, off until the user allows them at the overlay's digest, bounded,
 reported, and answering the harness only through the consumer. A `hooks` key in a harness table is that harness's own data like any
 other, and is never applied.
+
+> **Status:** dotagents applies `context` and `skills = false`, and shows `model` and `effort` with the
+> harness's own keys without applying them. The vectors in `harness.json` hold which keys are hints.

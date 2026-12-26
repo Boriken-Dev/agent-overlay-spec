@@ -7,7 +7,7 @@ portable content; how a runtime discovers, presents and invokes a skill belongs 
 
 ## Declaring skills
 
-**Proposed.** `skills` lists the skills the overlay offers. Each entry is a name, or a table with a
+`skills` lists the skills the overlay offers. Each entry is a name, or a table with a
 `name` and the `source` to fetch it from:
 
 ```toml
@@ -94,7 +94,7 @@ specification does.
 
 ## Resolving a name
 
-**Proposed.** A named skill is resolved through the `skills` tables of the consumer's
+A named skill is resolved through the `skills` tables of the consumer's
 [catalogs](catalog.md#catalogs), comparing names without regard to ASCII case. Resolving reads catalogs
 and nothing of any skill:
 
@@ -129,7 +129,7 @@ another is an update, shown and accepted as one, never applied because a catalog
 
 ## Fetching
 
-**Proposed.** A consumer that fetches a skill does so only for an overlay the user accepted, with the
+A consumer that fetches a skill does so only for an overlay the user accepted, with the
 same [trust decision](security.md#execution-and-dependencies): an overlay from a project or a catalog
 never fetches before that decision. Fetching runs nothing. Then, before it delivers the skill:
 
@@ -186,11 +186,10 @@ elsewhere never takes a name by default**: where it would win, the skill already
 delivered and it is reported, whatever `priority` its overlay declares, since `priority` is the
 overlay's own claim. Only the user's configuration can name it the winner.
 
-> **Status:** dotagents publishes every `skills/<name>/` directory that holds a `SKILL.md` into a
-> shared skills directory (a symlink where it can, a copy otherwise), tracks which overlay published
-> it, and lists skills with their front matter in the context it assembles: the `skills` default.
-> It does not read `skills`, except to refuse an overlay whose `skills` holds a name with no directory,
-> or a table.
+> **Status:** dotagents publishes every bundled skill into a shared skills directory (a symlink where it can, a
+> copy otherwise), tracks which overlay published it, and lists skills with their front matter in the context
+> it assembles. It resolves names through the catalogs its user gives, fetches skills from Git sources after
+> one yes for the overlay and its skills, and reports each missing or ambiguous name. Canoa fetches them too.
 
 ## Contents
 

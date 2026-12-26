@@ -258,7 +258,7 @@ The first edition, `0.1.0-draft`, a development draft open for review.
   overlays are found through the stack (41), a `routing` entry may span lines and SHOULD NOT be able to pass for a
   consumer's marker (42), and why Unicode folding of paths is a recommendation (43).
 - Features at least one implementation reads no longer carry **Proposed**, which is now none of them. The status notes
-  and [Compatibility](docs/compatibility.md) describe dotagents after 0.9.3 and Canoa.
+  and the compatibility page describe dotagents after 0.9.3 and Canoa.
 - **The non-default setting `insecure-transport` is `plain-transport`.** The identifier names the fact (an MCP server over
   plain `http` on a host other than loopback, or a skill fetched over plain `http` or `git://`) and not a judgement of it.
   Breaking for a consumer that matches the old identifier: no alias; the vectors in `effective.json` and `skills.json` carry

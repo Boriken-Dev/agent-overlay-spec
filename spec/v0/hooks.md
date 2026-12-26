@@ -1,6 +1,6 @@
 # Hooks
 
-**Optional Extension, Proposed.** A hook is a program an overlay runs at a named moment of a session:
+**Optional Extension.** A hook is a program an overlay runs at a named moment of a session:
 before the environment is built, when a session starts or ends, when the user sends a prompt, before a
 tool runs. It can add to the agent's context, block, deny, ask or allow, and set variables where the consumer
 can. **A hook may do what a harness's own hook may, allowing a tool call included, even as rewritten**:
@@ -15,8 +15,10 @@ pre-tool = { run = "hooks/guard.sh", match = ["execute"], timeout = 5, on_failur
 turn-end = false
 ```
 
-> **Status:** no implementation fires hooks yet. dotagents 0.9.1 and Canoa read an overlay that has
-> them as if it had none, and neither says so yet; see [Compatibility](../../compatibility.md#hooks).
+> **Status:** dotagents (since 0.9.2) fires overlays' hooks through Claude Code's and Codex's own hooks, and
+> `pre-env` itself on every harness; Canoa fires them over ACP. Neither fires every event on every harness, and
+> each reports those it cannot; see [Compatibility](../../compatibility.md#hooks). dotagents takes installing an
+> overlay as the user's yes to its hooks, at the digest it installs.
 
 A consumer that does not fire hooks MUST say so of an overlay that declares `hooks` or holds a
 `hook.<ext>`, wherever it reports what it did not apply: applying the overlay without them would drop a

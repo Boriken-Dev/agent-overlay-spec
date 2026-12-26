@@ -75,7 +75,7 @@ dotagents overlays add review-basics --repo ./overlays
 That is one manager's command; AOS requires neither dotagents nor a command line. A read-only
 integration can show the files without installing them.
 
-> dotagents 0.9.0 and Canoa read `overlay.cfg` and not yet `OVERLAY.md`; see
+> dotagents 0.9.3 and earlier releases read `overlay.cfg` and not `OVERLAY.md`; see
 > [Compatibility](compatibility.md#overlaymd-yaml-and-named-skills).
 
 ## Next

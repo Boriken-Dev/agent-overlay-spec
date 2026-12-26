@@ -12,7 +12,14 @@ it scans for nesting past the depth bound before it parses.
 
 [dotagents](https://github.com/jose-pr/dotagents) is the reference implementation. Its resolver,
 composition and MCP gateway are the behaviour this specification was written from. AOS does not
-depend on it, and [Compatibility](compatibility.md) lists what it does not read yet.
+depend on it, and [Compatibility](compatibility.md) lists what it does otherwise.
+
+## Other implementations
+
+- [coqui-aos](https://github.com/Boriken-Dev/coqui-aos): the readers as a library, in Rust, Python,
+  TypeScript and Dart, each run against the vectors. dotagents and Canoa are built on it.
+- [Canoa](https://github.com/Boriken-Dev/canoa): an application that gives overlays to the agents it runs,
+  over the Agent Client Protocol.
 
 ## Potential consumers
 
@@ -40,6 +47,7 @@ and documented.
 | Resolver | Parse sources, normalize identities, resolve `requires`, order overlays; resolve skill names through catalogs, reporting what is missing or ambiguous. |
 | Manager | Install, compose, remove; document scopes, collisions and execution policy; fetch and check an overlay's skills after the user accepts them, or report each as not delivered. |
 | Store | Read catalogs, list and search their entries by label, show `about` and icons; show what an overlay would do from its own manifest before installing it. |
+| Commands | Make a launcher for each `scripts` entry that applies on this OS, report a collision, and say what you do with a command whose interpreter is missing. |
 | Hooks | Read `hooks` and `hook.<ext>`, list them before installing, keep them off until allowed at the digest; fire `pre-env` yourself and the session events from what you see or the harness's own hooks; read each output yourself, answer an allow only where the user's refusals still win, and report every event and output you cannot apply. |
 
 Each class has [vectors](spec/v0/conformance.md#vectors) to test against. See

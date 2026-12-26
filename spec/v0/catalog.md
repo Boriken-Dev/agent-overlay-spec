@@ -1,6 +1,6 @@
 # Store metadata and catalogs
 
-**Optional Extension, Proposed.** A **store** is a consumer, or the part of one, that lists overlays
+**Optional Extension.** A **store** is a consumer, or the part of one, that lists overlays
 for a person to find and install, by name, summary, icon and tags, from one or more catalogs. This
 section defines what an overlay says about itself for a store (`about`), the catalog a store lists
 from, through which a consumer also [resolves skill names](skills.md#resolving-a-name), and what a store
@@ -10,9 +10,11 @@ may believe of either.
 names reads. A consumer that shows no store and resolves no names ignores this section and loses
 nothing: no field here changes what an overlay does.
 
-> **Status:** dotagents reads the minimal form of a catalog as its registry (see
-> [Sources and distribution](distribution.md#source-form)). It reads no `about` table, shows no
-> store and reads no icon.
+> **Status:** dotagents reads a registry (see
+> [Sources and distribution](distribution.md#source-form)): the minimal form, and table entries of which it
+> uses `source` and `pin` and its own settings. It takes skills from the `skills` table of a catalog given
+> with `--skill-catalog`, and shows no store. Canoa's store lists catalogs in both forms and shows `summary`
+> and icons.
 
 ## Informational fields
 

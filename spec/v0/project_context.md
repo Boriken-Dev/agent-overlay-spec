@@ -1,6 +1,6 @@
 # Project context files
 
-**Optional Extension, Proposed.** A project keeps the instructions for the agents that work in it in
+**Optional Extension.** A project keeps the instructions for the agents that work in it in
 one standard place, so that every consumer finds the same files in the same order, and one that runs
 a harness which does not load them itself can hand them over. This section says which files, in what
 order, which of them a consumer feeds and when. It is about the project's own files; an overlay's
@@ -88,4 +88,5 @@ session has not yet received, in the same order. Entering a directory again, and
 one, feeds nothing new. A session that learns of no change feeds only the levels of the directory it
 started in.
 
-> **Status:** no released consumer reads `AGENTS_DIR` or `AGENTS_CONTEXT` yet.
+> **Status:** Canoa hands an agent these files, reads `AGENTS_DIR` and `AGENTS_CONTEXT`, and follows a change of
+> directory where its harness reports one. dotagents reads neither variable.

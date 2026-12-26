@@ -26,8 +26,9 @@ Every feature carries one **class**:
 - **Implementation-Specific**: installation, target mapping, execution and lifecycle behaviour that
   the format does not make portable.
 
-A feature that no implementation reads yet also carries **Proposed**. Status notes say what dotagents,
-the reference implementation, does today.
+A feature that no implementation reads yet also carries **Proposed**; none does today. Status notes say what
+dotagents, the reference implementation, does, as of its `main` after release 0.9.3, and name another
+implementation where that is the one that reads the feature.
 
 ## Sections
 

@@ -11,8 +11,8 @@ is refused, never merged** (`two-manifests`), whatever either holds: two places 
 the duplication this rule exists to prevent. Telling which is present needs the overlay's list of
 files and neither file's content.
 
-> **Status:** dotagents 0.9.0, the reference implementation, reads `overlay.cfg`. `OVERLAY.md` is
-> **Proposed** until an implementation reads it; see
+> **Status:** dotagents, the reference implementation, reads both forms, in TOML, JSON and YAML; 0.9.3 and
+> earlier releases read `overlay.cfg` only. Canoa reads both. See
 > [Compatibility](../../compatibility.md#overlaymd-yaml-and-named-skills).
 
 A consumer that does not read `OVERLAY.md` yet MUST say so of an overlay that holds one, or refuse it:
@@ -159,7 +159,7 @@ refused past 64 bits before it is converted.
 
 ## `OVERLAY.md`
 
-**Core, Proposed.** `OVERLAY.md` at the overlay root is the manifest and the context in one file, as
+**Core.** `OVERLAY.md` at the overlay root is the manifest and the context in one file, as
 `SKILL.md` is for a skill. The name matches exactly: `overlay.md` and `kb/OVERLAY.md` are files like
 any other.
 
@@ -285,9 +285,9 @@ data model a manifest must have, in any format. JSON Schema cannot express every
 field refusing a float, cross references, files that must exist); a validator checks those
 semantically, as each section states.
 
-The schema is the strict authoring profile. dotagents is more tolerant of ordinary fields: it
-replaces a value of the wrong type with the default, with a warning. A strict failure does not mean
-dotagents would refuse the overlay.
+The schema is what a manifest must meet to be applied: a consumer
+[applies nothing](resolution.md#errors) of one that does not. A reader built before this edition may be more
+tolerant, so an overlay it accepts can still be refused elsewhere.
 
 **Unknown keys.** Unknown top-level keys are allowed and MUST be preserved by a parser that exposes
 the document. A consumer MUST NOT act on an unknown key. Inside a table this specification defines,
@@ -309,22 +309,22 @@ manifest.
 | `routing` | array of strings | Core | `[]` | [Composition](composition.md#merging) |
 | `rules` | array of relative paths | Core | `[]`, after the [defaults](package.md#defaults) | [Composition](composition.md#merging) |
 | `priority` | integer | Core | `500` | [Composition](composition.md#deterministic-ordering) |
-| `defaults` | mapping of default to boolean | Core, **Proposed** | every default on | [Package](package.md#turning-a-default-off) |
-| `context` | array of relative paths | Optional Extension, **Proposed** | `[]`, after the [defaults](package.md#defaults) | [Context and harnesses](harness.md) |
-| `skills` | array of skill names and tables | Optional Extension, **Proposed** | `[]`, after the [defaults](package.md#defaults) | [Skills](skills.md) |
-| `options` | mapping of option name to option | Optional Extension, **Proposed** | `{}` | [Context and harnesses](harness.md#options) |
-| `env` | mapping of variable to env value | Optional Extension, **Proposed** | `{}` | [Environment](environment.md#env) |
-| `env_files` | array of env files | Optional Extension, **Proposed** | `[]`, after the [defaults](package.md#defaults) | [Environment](environment.md#env-files) |
-| `paths` | array of path additions | Optional Extension, **Proposed** | `[]`, after the [defaults](package.md#defaults) | [Environment](environment.md#path-additions) |
-| `env_scripts` | array of scripts | Optional Extension, **Proposed** | `[]`, after the [defaults](package.md#defaults) | [Environment](environment.md#env-scripts) |
-| `runtime` | mapping | Optional Extension, **Proposed** | `{}` | [Runtime and setup](runtime.md#runtime) |
-| `setup` | array of setup variants | Optional Extension, **Proposed** | `[]`, after the [defaults](package.md#defaults) | [Runtime and setup](runtime.md#setup) |
+| `defaults` | mapping of default to boolean | Core | every default on | [Package](package.md#turning-a-default-off) |
+| `context` | array of relative paths | Optional Extension | `[]`, after the [defaults](package.md#defaults) | [Context and harnesses](harness.md) |
+| `skills` | array of skill names and tables | Optional Extension | `[]`, after the [defaults](package.md#defaults) | [Skills](skills.md) |
+| `options` | mapping of option name to option | Optional Extension | `{}` | [Context and harnesses](harness.md#options) |
+| `env` | mapping of variable to env value | Optional Extension | `{}` | [Environment](environment.md#env) |
+| `env_files` | array of env files | Optional Extension | `[]`, after the [defaults](package.md#defaults) | [Environment](environment.md#env-files) |
+| `paths` | array of path additions | Optional Extension | `[]`, after the [defaults](package.md#defaults) | [Environment](environment.md#path-additions) |
+| `env_scripts` | array of scripts | Optional Extension | `[]`, after the [defaults](package.md#defaults) | [Environment](environment.md#env-scripts) |
+| `runtime` | mapping | Optional Extension | `{}` | [Runtime and setup](runtime.md#runtime) |
+| `setup` | array of setup variants | Optional Extension | `[]`, after the [defaults](package.md#defaults) | [Runtime and setup](runtime.md#setup) |
 | `scripts` | mapping of command name to script | Optional Extension | `{}` | [Commands](commands.md) |
 | `mcp` | mapping | Optional Extension | absent | [MCP](mcp.md) |
-| `hooks` | mapping of event to hook | Optional Extension, **Proposed** | `{}`, after the [defaults](package.md#defaults) | [Hooks](hooks.md) |
-| `harness` | mapping of harness id to hints | Optional Extension, **Proposed** | `{}` | [Context and harnesses](harness.md#harness-hints) |
-| `knowledge` | mapping | Optional Extension, **Proposed** | absent | [Knowledge through MCP](knowledge.md#the-hint) |
-| `about` | mapping of informational fields | Optional Extension, **Proposed**, informational | absent | [Store metadata](catalog.md#informational-fields) |
+| `hooks` | mapping of event to hook | Optional Extension | `{}`, after the [defaults](package.md#defaults) | [Hooks](hooks.md) |
+| `harness` | mapping of harness id to hints | Optional Extension | `{}` | [Context and harnesses](harness.md#harness-hints) |
+| `knowledge` | mapping | Optional Extension | absent | [Knowledge through MCP](knowledge.md#the-hint) |
+| `about` | mapping of informational fields | Optional Extension, informational | absent | [Store metadata](catalog.md#informational-fields) |
 
 Eight fields have [defaults](package.md#defaults) that come from the overlay's files. They apply
 first, the field's declared entries follow, and a declared entry naming the same file or directory
@@ -354,14 +354,14 @@ example `openat2` with `RESOLVE_BENEATH`, or a check of the opened handle's fina
 
 ### Core fields in dotagents
 
-| Field | dotagents 0.8.3 |
+| Field | dotagents |
 | --- | --- |
-| `name` | The directory name when absent, empty, or not a string. A sort and display tiebreaker; the installed identity is the directory name. |
-| `description` | `""` when absent or not a string. |
-| `requires` | Non-strings and invalid names dropped with a warning; normalized and deduplicated in order. Used by add and remove. |
-| `routing` | Non-strings and blanks dropped; surrounding newlines trimmed. Appended to the managed routing section. |
-| `rules` | Each path's leading run of `- **` bullets, up to the next `## ` heading, appended to the always-on rules. No default: an absent `rules` contributes nothing. |
-| `priority` | `500`; a boolean is not an integer. Sorted ascending by `(priority, name, directory)`. |
+| `name` | The directory name when absent or empty. A sort and display tiebreaker; the installed identity is the directory name. |
+| `description` | `""` when absent. |
+| `requires` | Normalized and deduplicated in order. Used by add and remove. |
+| `routing` | Blank entries dropped; surrounding newlines trimmed. Appended to the managed routing section. |
+| `rules` | Each path's leading run of `- **` bullets, up to the next `## ` heading, appended to the always-on rules, after those of the default `rules/<name>.md`. |
+| `priority` | `500` when absent. Sorted ascending by `(priority, name, directory)`. |
 
 ## Examples
 

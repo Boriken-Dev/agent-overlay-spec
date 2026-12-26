@@ -24,9 +24,8 @@ environment, no MCP server, no command. That holds for an overlay with
 body does not become context either. Problems under `about` alone do not count: it is
 [informational only](catalog.md#informational-only).
 
-> **Status:** dotagents ignores an unreadable `overlay.toml` as a whole for contributions, replaces
-> malformed ordinary values with defaults and warns, and refuses invalid MCP declarations when the
-> gateway loads.
+> **Status:** dotagents applies nothing of a manifest it cannot read or validate, with a warning saying where
+> it is wrong, still lists the overlay's files, and refuses to install such an overlay.
 
 ## Recomposition
 
