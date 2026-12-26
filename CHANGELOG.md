@@ -9,6 +9,9 @@ follow [Semantic Versioning](https://semver.org/). AOS has not reached 1.0.
 
 The first edition, `0.1.0-draft`, a development draft open for review.
 
+Design decisions 36 to 47 are proposed, not adopted: the text below follows them until the owner
+rules on each, and may change.
+
 ### Added
 
 - Commands (commands.md): what a command runs is now specified: a launcher named after it on the session's `PATH`, the

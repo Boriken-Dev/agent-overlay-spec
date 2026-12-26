@@ -861,7 +861,7 @@ default, as a security review asked because an overlay writes its own `priority`
 today for the sake of a source the user has already installed. The permission covers it where the user trusts one
 source less.
 
-**Status:** adopted.
+**Status:** proposed: the text follows it until the owner rules.
 
 ## 37 — The digest does not cover the executable bit
 
@@ -873,7 +873,7 @@ declared script is run by an interpreter, which ignores it. It decides only whet
 name, and that file's bytes are pinned. Changing the digest would also invalidate every pin written. A digest that
 covers it remains possible under another prefix.
 
-**Status:** adopted.
+**Status:** proposed: the text follows it until the owner rules.
 
 ## 38 — Network denial a consumer never has is said once
 
@@ -886,7 +886,7 @@ activation, said nothing of the overlay, and taught the user to skip the lines b
 leave no conforming consumer. Reporting each time stays conforming, and a consumer that denies it somewhere reports
 where it did not.
 
-**Status:** adopted.
+**Status:** proposed: the text follows it until the owner rules.
 
 ## 39 — Replacing an ordinary variable is not reported
 
@@ -896,7 +896,7 @@ report others under an identifier of its own, and may treat more names as sensit
 **Reason:** setting variables is what overlays do. A line for each would hide the few that change what code runs or
 where a credential goes, which the sensitive names already cover.
 
-**Status:** adopted.
+**Status:** proposed: the text follows it until the owner rules.
 
 ## 40 — An excluded entry in an installed copy may be removed before the copy is verified
 
@@ -908,7 +908,7 @@ other entry and counts what it cannot remove as a mismatch. Refusing the copy at
 it. Ignoring the entry is not possible, since Python would load it; removing it leaves the bytes the digest covers,
 which is what the pin promises.
 
-**Status:** adopted.
+**Status:** proposed: the text follows it until the owner rules.
 
 ## 41 — Required overlays are found through the stack
 
@@ -919,7 +919,7 @@ a higher `priority`, or the root variable, to import from one it requires. `requ
 **Reason:** the stack (29) already gives them; the text had not said what it means for an env script. Ordering by
 `requires` would change the composition of overlays in use.
 
-**Status:** adopted.
+**Status:** proposed: the text follows it until the owner rules.
 
 ## 42 — A routing entry may span lines
 
@@ -930,7 +930,7 @@ of its own should keep an entry from holding one: refuse the entry, or write the
 named is an entry that ends the consumer's block early, which the consumer can see. It is a recommendation because no
 implementation checks it for `routing` yet.
 
-**Status:** adopted.
+**Status:** proposed: the text follows it until the owner rules.
 
 ## 43 — Refusing paths equal under Unicode folding stays a recommendation
 
@@ -941,7 +941,7 @@ normalization should be refused by a consumer that can tell.
 obligation it would make one tree valid for one consumer and not for another. Where the filesystem holds both
 as one file, the installed copy no longer matches its digest and is refused there.
 
-**Status:** adopted.
+**Status:** proposed: the text follows it until the owner rules.
 
 ## 44 — A command that cannot run may be left out
 
@@ -953,7 +953,7 @@ setup, an env script or a hook with such an interpreter follows its own rule, un
 implementation already leaves the command out. An overlay that cannot do without a command says so in
 `runtime.commands`.
 
-**Status:** adopted.
+**Status:** proposed: the text follows it until the owner rules.
 
 ## 45 — The lines of a requirements file are the ones pip reads
 
@@ -965,7 +965,7 @@ are refused, as every line that is no requirement was.
 rules takes `# note \` and the `-r other.txt` below it for one comment, and pip reads the second line. The rule was
 there; what a line is was not, and four readers built from one text all missed it. The vectors hold the cases.
 
-**Status:** adopted.
+**Status:** proposed: the text follows it until the owner rules.
 
 ## 46 — What a command runs is specified; a consumer's own launcher adds nothing to it
 
@@ -978,7 +978,7 @@ author and an agent; no consumer runs a command to ask for it.
 open. A command that asks only for this runs everywhere. Running a command to list its help would run an overlay's
 code where only reading was expected.
 
-**Status:** adopted.
+**Status:** proposed: the text follows it until the owner rules.
 
 ## 47 — One capability reaches an agent one way: a command or a server
 
@@ -990,4 +990,4 @@ agent one of the two: the commands where it can run them, the server's tools whe
 thing cost twice and leave the agent to choose. It is a recommendation: only the consumer knows whether its agent has
 a shell, and a user may want both.
 
-**Status:** adopted.
+**Status:** proposed: the text follows it until the owner rules.
