@@ -11,6 +11,20 @@ The first edition, `0.1.0-draft`, a development draft open for review.
 
 ### Added
 
+- Commands (commands.md): what a command runs is now specified: a launcher named after it on the session's `PATH`, the
+  script's interpreter, the caller's arguments, directory, streams and exit status, and the session's environment.
+  `AGENTS_PYTHON` and `AGENTS_HOME` are described as optional. A command whose interpreter is missing MAY be left out
+  and reported `script-not-run` instead of refusing the overlay. `--help-agents` is described as a convention between
+  an author and an agent. A conformance class, and vectors in `commands.json`. Design decisions 44 and 46.
+- One capability, one way in (mcp.md): how an overlay offers a capability as commands and as a thin MCP server, and
+  that a consumer SHOULD give an agent one of them. Design decision 47.
+- Vectors for what had none: `requirements.json` (the lines of a dependency file, a lock's hashes), `servers.json` (the
+  environment of an MCP server and the substitution in its `env`), `archive.json` (an overlay read from an archive),
+  `harness.json` (a harness's hints), env-script output in `reading.json` and `mcp.skills` in `validation.json`; a
+  conformance class for context and harness hints.
+- Permissions a consumer may use, none of which it has to: removing excluded entries such as `__pycache__` from an
+  installed copy before verifying it (40), saying once that it can never deny a step the network (38), capping an
+  overlay's priority (36), and reporting more replaced variables than the sensitive ones (39).
 - Project context files (project_context.md, Optional Extension, Proposed): where a project keeps the instructions for
   its agents, in one standard place: `AGENTS.md` and `AGENTS.*.md` in a directory and in its `.agents` directory,
   the user's own `*.local.*` files last, a deeper directory overriding a broader one, walked from the project root to
@@ -236,6 +250,15 @@ The first edition, `0.1.0-draft`, a development draft open for review.
 
 ### Changed
 
+- The lines of a requirements file are defined as the ones pip reads: a comment line ends at its own end even after a
+  `\`, and a carriage return, a form feed or U+2028 ends a line too. A reader that joined such a line let an option
+  through to pip. Paths, archive file names, variables and options with one dash were already no requirement lines and
+  are now named. Design decision 45.
+- Said where the text was silent, with no change to what conforms: the executable bit is not pinned (37), required
+  overlays are found through the stack (41), a `routing` entry may span lines and SHOULD NOT be able to pass for a
+  consumer's marker (42), and why Unicode folding of paths is a recommendation (43).
+- Features at least one implementation reads no longer carry **Proposed**, which is now none of them. The status notes
+  and [Compatibility](docs/compatibility.md) describe dotagents after 0.9.3 and Canoa.
 - **The non-default setting `insecure-transport` is `plain-transport`.** The identifier names the fact (an MCP server over
   plain `http` on a host other than loopback, or a skill fetched over plain `http` or `git://`) and not a judgement of it.
   Breaking for a consumer that matches the old identifier: no alias; the vectors in `effective.json` and `skills.json` carry

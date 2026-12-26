@@ -1,17 +1,15 @@
 # Runtime and setup
 
-**Optional Extension, Proposed.** An overlay declares what must exist where it runs (`runtime`),
+**Optional Extension.** An overlay declares what must exist where it runs (`runtime`),
 the packages it needs ([dependencies](#dependencies)) and what to run to prepare it (`setup`). A
 consumer reads them without running anything, so it can decide where an overlay can go, and refuse
 with a reason, before it fetches or starts anything.
 
-> **Status:** dotagents runs `setup.py` at the overlay root under its own Python, on every add and
-> sync unless `--no-setup` is given, stopped after `setup_timeout` seconds (default 300, `0` for no
-> limit): the `.py` case of the [default setup](#default-scripts), run when AOS runs `install` and
-> `sync`, but with no [phase](#setup-phases) argument and never on remove. It installs a root
-> `requirements.txt` into its one Python environment per store, where AOS reads
-> `lib/python/requirements.txt` into the scope's shared environment. It reads none of the fields
-> below yet.
+> **Status:** dotagents reads every field below: it probes `runtime` before an install, installs
+> dependencies into shared, named and isolated environments, and runs setup in its
+> [phases](#setup-phases) with a state directory and a record per overlay and OS. It cannot deny a
+> process the network, so it reports `network-not-enforced`, and it exposes `python` [commands](commands.md)
+> only.
 
 ## Operating systems
 
@@ -50,10 +48,12 @@ interpreter on the base environment's `PATH`, never through an overlay's
 [path additions](environment.md#path-additions). On Windows it MUST NOT resolve an interpreter to a
 batch file (`.cmd`, `.bat`): `cmd.exe` would parse the arguments again. A consumer MAY support
 further interpreters under names of its own. A consumer that meets an interpreter it does not support MUST refuse the overlay
-on that OS with an error naming the interpreter, before running anything of it.
+on that OS with an error naming the interpreter, before running anything of it. When only a
+[command](commands.md#a-command-that-cannot-run) names that interpreter, it MAY leave the command out
+instead and apply the rest of the overlay.
 
 An interpreter that a selected setup variant, env script or script names is a requirement, as if
-`runtime` had declared it.
+`runtime` had declared it; for a script, unless the consumer leaves the command out.
 
 ## Default scripts
 
@@ -156,6 +156,16 @@ refuses a file with any other line, and installs a lock with
 `--require-hashes --no-deps --only-binary=:all:` from an index its own configuration names, so no
 source distribution is built and no build dependency is fetched unhashed.
 
+The lines are the ones pip reads, since what the consumer took for a comment and pip takes for an
+option is an option. pip ends a line where Python's `str.splitlines` does: at `LF`, `CR` and `CRLF`,
+and also at a vertical tab, a form feed, U+001C to U+001E, U+0085, U+2028 and U+2029. A line that is
+only a comment ends there even when its last character is `\`; any other line that ends with `\`
+continues in the next. A comment is a `#` at the start of a line or after white space, to the end of
+the line. pip also expands `${NAME}`, installs a path or a bare file name that ends as an archive does
+(`tool.whl`, `tool.zip`, `tool.tar.gz`), and reads an option after a requirement, with one dash or two:
+none of these is a requirement line. The
+[vectors](conformance.md#vectors) in `requirements.json` hold each case.
+
 The default `lib/python/requirements.txt` is the same kind of file. It is a lock when every
 requirement in it carries a `--hash`, and then meets the rules of a lock; one where only some do is
 refused (`partial-lock`), since pip checks hashes for all or none. PEP 751's `pylock.toml` is the
@@ -185,7 +195,8 @@ needs:
 - each command in `runtime.commands` that applies to the OS;
 - each interpreter named by the selected setup variant, by an env script that will run, by a
   [hook](hooks.md) that is allowed, and by a `scripts` entry that applies to the OS (a string path's
-  interpreter follows from its extension);
+  interpreter follows from its extension), unless the consumer
+  [leaves out](commands.md#a-command-that-cannot-run) a command that cannot run;
   a default script needs only the interpreter of the one selected on that target;
 - `python` or `node`, at the selected variant's minimum version, when a variant applies;
 - for each [dependency file](#dependencies) that applies, its interpreter and package manager:
@@ -197,7 +208,7 @@ other target, the overlay is not activated, and the same reason is reported.
 
 ## Dependencies
 
-**Optional Extension, Proposed.** An overlay's packages are installed from one file per runtime.
+**Optional Extension.** An overlay's packages are installed from one file per runtime.
 By [default](package.md#defaults) the file is in the runtime's library directory:
 
 | Runtime | Default file | Pinned by | Installed with | Added to |
@@ -340,7 +351,8 @@ it:
   its own setting, and `0` (no limit) is a [non-default setting](security.md#non-default-settings), `no-timeout`;
 - runs it in its own process group (a job object on Windows) and, when it ends or is stopped, ends
   every process it started, so nothing it launched outlives it; it bounds the output it keeps;
-- denies it the network when `network` is `false`, or reports `network-not-enforced` when it cannot;
+- denies it the network when `network` is `false`, or reports `network-not-enforced` when it cannot,
+  which a consumer that never can MAY [say once](security.md#said-once);
   `network = true` is a non-default setting, `setup-network`;
 - does not activate the digest an `install` or `sync` failed for, as [Setup phases](#setup-phases)
   says, and reports the failure with the exit status.
@@ -457,7 +469,5 @@ so its tools find what setup produced. Inside the agent's sandbox the state dire
 what setup and env scripts read there, outside the sandbox, an agent must not be able to plant, and
 since the directory outlives a digest, what it planted would reach every later sync.
 
-> **Status:** dotagents runs setup with the installed directory as working directory and keeps setup
-> output in the installed directory, excluded from its copy by the overlay's root `.gitignore`. It
-> sets `AGENTS_OVERLAY_DIR`, `AGENTS_HOME`, `AGENTS_SCOPE_ROOT` and `AGENTS_SCOPE`, not the `AOS_`
-> variables.
+> **Status:** dotagents gives a step all of the above, and also `AGENTS_HOME`, `AGENTS_SCOPE_ROOT` and
+> `AGENTS_SCOPE`, variables of its own.

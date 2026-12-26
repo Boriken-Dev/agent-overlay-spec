@@ -1,11 +1,12 @@
 # Integrity
 
-**Optional Extension, Proposed.** A consumer pins an overlay by one digest of its whole tree, and
+**Optional Extension.** A consumer pins an overlay by one digest of its whole tree, and
 refuses an overlay whose files no longer match. Two implementations that compute the digest as this
 section says agree on it, whatever their language or platform.
 
-> **Status:** dotagents records the SHA-256 of each file it installs, and the source it installed
-> from, in its install record; it computes no tree digest and enforces no pin.
+> **Status:** dotagents computes the tree digest of what it installs and keeps it in the install record,
+> and enforces the pins its user's `dotagents.toml` names, at an install and at each activation. An
+> installed copy that holds an excluded entry is refused when it is pinned; a sync clears it.
 
 ## Digest form
 
@@ -50,6 +51,14 @@ The tree digest of an overlay is computed from its root directory:
 A member's bytes are its bytes as stored. Nothing is normalized: not line endings, not a byte-order
 mark, not encoding. File modes, timestamps and owners are not part of the digest.
 
+**The executable bit** is therefore not pinned. Windows has none, and a digest that held it would differ
+between two copies of one tree. It decides something only for a file found by its name on `PATH`, since
+an interpreter runs every script a declaration names. A consumer sets the modes of the copy it writes by
+its own rule and MAY keep, set or clear the bit: a file it makes executable is one the user accepted the
+overlay with, and a file in `bin/` that its source did not mark executable is no less the overlay's. A
+later edition can define a digest that covers the bit,
+under another [prefix](#digest-form).
+
 For example, a tree of `overlay.cfg` holding `name = "x"\n` and `kb/a.md` holding `# A\n` gives the
 lines
 
@@ -74,7 +83,15 @@ computes the digest over the bytes as published:
 - **An archive:** its entries' bytes. An entry that is a link of any kind (hard links included), an
   entry named twice, and a name that normalizes to another (`a/../b`, `./a`, a trailing `/` on a
   file) are refusals; where a format holds a name twice (a zip's local and central headers, a tar's
-  ustar and PAX names) the two must agree.
+  ustar and PAX names) the two must agree. In the [vectors](conformance.md#vectors) (`archive.json`) a
+  link is `symlink`, an entry named twice `duplicate-member`, two names that disagree `name-mismatch`
+  and any other refused name `invalid-name`. A directory entry is no member, and one whose name leaves
+  the root is refused as a file's is.
+
+An overlay author keeps a repository's `.gitattributes` at `* text=auto eol=lf` so that a checkout
+and the blobs hold the same bytes on every platform.
+
+### Installed copies
 
 **The copy a consumer uses is the copy it hashed.** A consumer writes each member, from the bytes it
 hashed, into a fresh directory it owns, and nothing else: no checkout filter, no excluded entry, no
@@ -82,8 +99,12 @@ file outside the `#path` subtree. When it verifies an installed copy again, an e
 member (an excluded name included) counts as a mismatch. The copy is read-only to the agent and to
 the overlay's own processes.
 
-An overlay author keeps a repository's `.gitattributes` at `* text=auto eol=lf` so that a checkout
-and the blobs hold the same bytes on every platform.
+**An excluded entry in an installed copy.** Python writes `__pycache__` beside the modules it imports,
+whoever starts it, so a copy can gain one though nobody changed the overlay. Before it verifies a copy, a
+consumer MAY remove the entries under [excluded names](#tree-digest), which are never members, and it
+then reports what it removed. It removes nothing else, follows no link while removing, and counts what it
+cannot remove as a mismatch. It removes them before anything of the overlay runs, since what such an entry
+holds could be loaded. Refusing the copy at once stays conforming.
 
 ## Pins
 

@@ -849,3 +849,145 @@ changes what a sentence says.
 (a released tplx has no Mustache escape-off setting, a library may lack a dialect) serves the file as one for an engine it
 does not render, as it does for a feature it lacks. The vectors say what a case needs, and a runner says what its server
 lacks. Three behaviours of the Mustache specification that stock libraries miss stay in the vectors, noted as such.
+
+## 36 — Collisions stay later-wins and reported; a consumer may cap a priority
+
+**Decision:** where overlays contribute in order, the later one in composition order wins and the collision is
+reported; colliding root variables and command names stay errors. A consumer may refuse a collision, set or cap a
+priority, or let its configuration name the winner.
+
+**Reason:** overlays are meant to build on one another, and every implementation applies them so. Refusing by
+default, as a security review asked because an overlay writes its own `priority`, would stop sets that are used
+today for the sake of a source the user has already installed. The permission covers it where the user trusts one
+source less.
+
+**Status:** adopted.
+
+## 37 — The digest does not cover the executable bit
+
+**Decision:** the tree digest stays paths and bytes. A consumer sets the modes of its installed copy by its own rule,
+and a changed mode is no mismatch.
+
+**Reason:** Windows has no such bit, so a digest with it would differ between two copies of one tree; and every
+declared script is run by an interpreter, which ignores it. It decides only whether a file in `bin/` is found by its
+name, and that file's bytes are pinned. Changing the digest would also invalidate every pin written. A digest that
+covers it remains possible under another prefix.
+
+**Status:** adopted.
+
+## 38 — Network denial a consumer never has is said once
+
+**Decision:** a consumer that has no means to deny a step the network may say so in its conformance claim, in its
+documentation and in what it shows before installing, instead of reporting `network-not-enforced` at each activation.
+Every other non-default setting is still reported each time.
+
+**Reason:** denial needs a sandbox, which no implementation has on every system, so the line appeared at every
+activation, said nothing of the overlay, and taught the user to skip the lines beside it. Requiring a sandbox would
+leave no conforming consumer. Reporting each time stays conforming, and a consumer that denies it somewhere reports
+where it did not.
+
+**Status:** adopted.
+
+## 39 — Replacing an ordinary variable is not reported
+
+**Decision:** `env-sensitive` and `reserved-variable` stay the only reports of a variable replaced. A consumer may
+report others under an identifier of its own, and may treat more names as sensitive.
+
+**Reason:** setting variables is what overlays do. A line for each would hide the few that change what code runs or
+where a credential goes, which the sensitive names already cover.
+
+**Status:** adopted.
+
+## 40 — An excluded entry in an installed copy may be removed before the copy is verified
+
+**Decision:** a consumer may remove the entries under excluded names (`__pycache__`, `node_modules`, `.git`) from an
+installed copy before it verifies it, reporting them, and before anything of the overlay runs. It removes no
+other entry and counts what it cannot remove as a mismatch. Refusing the copy at once stays conforming.
+
+**Reason:** Python writes `__pycache__` whoever starts it, so a pinned overlay stopped working though nobody changed
+it. Ignoring the entry is not possible, since Python would load it; removing it leaves the bytes the digest covers,
+which is what the pin promises.
+
+**Status:** adopted.
+
+## 41 — Required overlays are found through the stack
+
+**Decision:** nothing is added for the overlays an overlay requires. Setup, hooks, servers and commands have the
+finished stack. An env script has every root variable and the path additions of the overlays before its own; it takes
+a higher `priority`, or the root variable, to import from one it requires. `requires` does not order overlays.
+
+**Reason:** the stack (29) already gives them; the text had not said what it means for an env script. Ordering by
+`requires` would change the composition of overlays in use.
+
+**Status:** adopted.
+
+## 42 — A routing entry may span lines
+
+**Decision:** a `routing` entry stays any Markdown, and may span lines. A consumer that writes entries between markers
+of its own should keep an entry from holding one: refuse the entry, or write the line so that it is no marker.
+
+**Reason:** overlays in use nest lines under an entry, so one line each would refuse them. The risk a security review
+named is an entry that ends the consumer's block early, which the consumer can see. It is a recommendation because no
+implementation checks it for `routing` yet.
+
+**Status:** adopted.
+
+## 43 — Refusing paths equal under Unicode folding stays a recommendation
+
+**Decision:** two paths equal under ASCII case are refused by everyone; two equal only after Unicode case folding and
+normalization should be refused by a consumer that can tell.
+
+**Reason:** it needs Unicode tables that some standard libraries lack, and tables of two versions disagree, so as an
+obligation it would make one tree valid for one consumer and not for another. Where the filesystem holds both
+as one file, the installed copy no longer matches its digest and is refused there.
+
+**Status:** adopted.
+
+## 44 — A command that cannot run may be left out
+
+**Decision:** when only a command names an interpreter the consumer does not support or find, the consumer either
+refuses the overlay, as before, or leaves that command out and reports `script-not-run`. It says which it does. A
+setup, an env script or a hook with such an interpreter follows its own rule, unchanged.
+
+**Reason:** one shell script refused an overlay whose rules, skills and other commands all worked, and one
+implementation already leaves the command out. An overlay that cannot do without a command says so in
+`runtime.commands`.
+
+**Status:** adopted.
+
+## 45 — The lines of a requirements file are the ones pip reads
+
+**Decision:** a consumer that checks a dependency file splits it as pip does: at every boundary `str.splitlines` knows,
+a comment line never continued by its last `\`. Paths, archive file names, variables and options after a requirement
+are refused, as every line that is no requirement was.
+
+**Reason:** the check exists so that a file cannot give pip an index, a URL or a second file. A reader with other line
+rules takes `# note \` and the `-r other.txt` below it for one comment, and pip reads the second line. The rule was
+there; what a line is was not, and four readers built from one text all missed it. The vectors hold the cases.
+
+**Status:** adopted.
+
+## 46 — What a command runs is specified; a consumer's own launcher adds nothing to it
+
+**Decision:** a consumer that exposes commands puts a launcher for each on `PATH`, which runs the script with its
+interpreter, the caller's arguments, directory and streams, and the session's environment.
+`AGENTS_PYTHON` and `AGENTS_HOME` are optional and not reserved. `--help-agents` is a convention between an
+author and an agent; no consumer runs a command to ask for it.
+
+**Reason:** overlays carried launchers and argument frameworks written for one consumer, since the text left all of it
+open. A command that asks only for this runs everywhere. Running a command to list its help would run an overlay's
+code where only reading was expected.
+
+**Status:** adopted.
+
+## 47 — One capability reaches an agent one way: a command or a server
+
+**Decision:** an author who offers a capability both as commands and as an MCP server keeps the skill short, leaves the
+command's details to `--help-agents` and the server thin, and ties the two with `mcp.skills`. A consumer should give an
+agent one of the two: the commands where it can run them, the server's tools where it cannot.
+
+**Reason:** tool schemas and a long skill are read in every turn or session that has them, and two descriptions of one
+thing cost twice and leave the agent to choose. It is a recommendation: only the consumer knows whether its agent has
+a shell, and a user may want both.
+
+**Status:** adopted.

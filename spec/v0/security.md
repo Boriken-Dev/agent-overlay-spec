@@ -60,11 +60,11 @@ then reports the refusal the same way.
 | --- | --- |
 | `unpinned` | An overlay is activated without a [pin](integrity.md#pins), or a [skill from elsewhere](skills.md#resolving-a-name) is named without one. The subject is the overlay, or the skill. |
 | `setup-network` | The selected [setup](runtime.md#setup) variant declares `network = true`, or a [default setup](runtime.md#default-scripts) is selected. |
-| `network-not-enforced` | The selected setup variant declares no network, and the consumer cannot deny it one. |
+| `network-not-enforced` | The selected setup variant declares no network, and the consumer cannot deny it one. A consumer that never can may [say it once](#said-once). |
 | `no-timeout` | The selected setup variant or an [env script](environment.md#env-scripts) that runs has `timeout = 0`. |
 | `env-script` | An env script runs, declared or by default. |
 | `hook` | An overlay's or a scope's [hooks](hooks.md) are on, and one runs at an event. The subject is the event. |
-| `script-not-run` | A [default script](runtime.md#default-scripts) is present and none can run on this OS with the consumer's interpreters. The subject is each file. |
+| `script-not-run` | A [default script](runtime.md#default-scripts) is present and none can run on this OS with the consumer's interpreters, or a [command](commands.md#a-command-that-cannot-run) is left out because its interpreter is missing. The subject is each file. |
 | `env-passthrough` | A granted value is read from the consumer's own environment: an env value with `provider = "env"`, an MCP `env_passthrough` or `headers_env` entry. The subject is the variable read. |
 | `secret-read` | A granted [secret reference](environment.md#secret-references) is resolved for the overlay. The subject is the reference (`secret:<name>`, `file:<key>`, `<provider>:<key>`). |
 | `env-sensitive` | An overlay sets a [sensitive variable](#sensitive-variables) through `env`, an env file or an env script, or adds to one other than `PATH`, `PYTHONPATH` and `NODE_PATH` through `paths`. The subject is the variable. |
@@ -76,6 +76,16 @@ then reports the refusal the same way.
 
 A consumer's own settings can be non-default too (a disabled sandbox, a raised limit); a consumer reports
 those the same way, under identifiers of its own.
+
+#### Said once
+
+`network-not-enforced` is the same at every activation for a consumer that has no means to deny a step
+the network: it tells the user about the consumer, not about the overlay. Such a consumer MAY say it
+once, in its [conformance claim](conformance.md) and its documentation, instead of at each activation.
+It still says it of each overlay it concerns [before installing](catalog.md#before-installing), which is
+when the user decides. A consumer that can deny the network on some systems, or to some steps, reports
+each time it did not. Every other setting of the table is reported each time, since it differs from one
+overlay to another. The [vectors](conformance.md#vectors) list it as reported each time.
 
 ### Sensitive variables
 
@@ -95,7 +105,10 @@ own API calls go. Names compare without regard to ASCII case. A name is sensitiv
   `RUSTC_`, `DOTNET_`, `COR_`, `CORECLR_` or `SSL_`;
 - ends with `_PROXY` or `_BASE_URL`.
 
-A consumer MAY treat more names as sensitive; it MUST treat at least these.
+A consumer MAY treat more names as sensitive; it MUST treat at least these. Replacing a variable that
+is not sensitive reports nothing, even one the base environment already holds: overlays exist to set
+variables, and a report of each ordinary one would hide those that matter. A consumer MAY report such a
+replacement too, under an identifier of its own.
 
 ## Execution and dependencies
 
@@ -122,7 +135,8 @@ as such, since nothing in it says otherwise. Dependencies install by default onl
 An overlay's files under an [excluded name](package.md#layout) (`__pycache__`, `node_modules`,
 `.venv`, `.git`, ...) are not part of the overlay and are not covered by its digest, yet Python,
 Node.js and Git load code from them implicitly. So a consumer never installs them, counts any such
-entry in an installed copy as a [mismatch](integrity.md#pins), and runs Python from an overlay with
+entry in an installed copy as a [mismatch](integrity.md#pins) unless it
+[removes it first](integrity.md#installed-copies), and runs Python from an overlay with
 `PYTHONPYCACHEPREFIX` pointing outside the root, so no bytecode is ever written or read there.
 
 ## Hooks
@@ -177,7 +191,10 @@ of a digest and every declared path is a [relative path](manifest.md#fields), wh
 names a platform would alias or alter (another case of an excluded name, a trailing dot or space, a
 device name, a short name, `:`), and the [tree digest](integrity.md#tree-digest) refuses two paths
 equal under ASCII case. A consumer SHOULD also refuse two paths equal after Unicode case folding and
-normalization (NFC), which some filesystems hold as one file.
+normalization (NFC), which some filesystems hold as one file. That is no MUST because it needs Unicode
+tables some languages' standard libraries do not have, and two consumers with tables of different
+versions could disagree on one tree. The tree still has a [digest](integrity.md#tree-digest), the same for
+everyone; a consumer that refuses it refuses to install it.
 
 ## Credentials and network
 
@@ -259,5 +276,11 @@ does not cover, so naming a source is a request, and only the user's yes grants 
 ## Collisions and updates
 
 Overlay names, root variables, commands, skills, servers and tools can collide. A consumer detects
-collisions before activation and reports which identity wins, or refuses. An update can change
+collisions before activation and reports which identity wins, or refuses. Where overlays contribute in
+order, the later one in [composition order](composition.md#deterministic-ordering) wins, which is what
+lets one overlay build on another; two overlays whose root variables or [commands](commands.md#scripts)
+collide are always an error. The order follows `priority`, which an overlay writes for itself, so an
+overlay the user trusts less can ask to win. A consumer MAY therefore set or cap a priority, refuse a
+collision, or let its configuration name the winner, for every overlay or for those from a source its
+user did not vouch for. An update can change
 instructions or code; a pin and a reviewable difference make it a decision rather than an accident.

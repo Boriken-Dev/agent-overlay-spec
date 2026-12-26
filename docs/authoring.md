@@ -290,7 +290,48 @@ and [`examples/hooks-table/`](https://github.com/Boriken-Dev/agent-overlay-spec/
 Put a skill in `skills/<skill-name>/SKILL.md`. To offer only some of them, set
 `[defaults] skills = false` and list them in `skills`.
 A `[scripts]` entry names a command and its script; give the interpreter when the extension does not
-say it.
+say it. Under every consumer that exposes commands, yours is on `PATH` under its name, runs in the
+directory it is called from with the arguments it is given, and has the session's environment, so it finds
+its own files through `$<NAME>_OVERLAY_ROOT` and the project through `$AGENTS_PROJECT_ROOT`.
+
+**Let the command explain itself.** Answer `--help-agents` with a short plain-text account of the command:
+what it is for, the usual call, what it prints, when not to use it. `SKILL.md` then names the command and
+says when to reach for it, and an agent reads the rest only when it needs it:
+
+```toml
+[scripts]
+docs-search = "bin/docs_search.py"
+```
+
+```markdown
+---
+name: search-docs
+description: Search the team's documentation. Use before answering a question about our services.
+---
+Run `docs-search "<words>"`. `docs-search --help-agents` says what else it does.
+Without a shell, call the `docs` server's `search` tool with the same words.
+```
+
+**A server is the other way in, not a second copy.** For an agent that cannot run commands, declare a thin
+MCP server and tie it to the skill with `[[mcp.skills]]`: a consumer then
+[gives an agent one of the two](spec/v0/mcp.md#one-capability-one-way-in). Keep the options of the command
+and the schemas of the tools out of `SKILL.md`, where they would be read in every session that opens it.
+
+```toml
+[[mcp.servers]]
+name = "docs"
+transport = "stdio"
+command = "node"
+args = ["mcp/server.js"]
+
+[[mcp.skills]]
+name = "search-docs"
+server = "docs"
+```
+
+If a script is for one system or needs an interpreter not every machine has, say so with `os` and
+`interpreter`: a consumer either leaves that command out or refuses the overlay there. List a program your
+overlay cannot do without in `[runtime] commands`.
 
 ## Listing in a store
 

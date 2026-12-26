@@ -1,6 +1,6 @@
 # Environment
 
-**Optional Extension, Proposed.** An overlay declares the environment variables the processes it
+**Optional Extension.** An overlay declares the environment variables the processes it
 serves need: an agent session, a setup step, an MCP server, a command. Every declaration is static
 data; a consumer applies it when it builds an environment, never when it reads the manifest.
 
@@ -11,11 +11,10 @@ A consumer that claims this extension applies `env`, `env_files` and `paths`, ea
 refuses. [Env scripts](#env-scripts)
 execute code, and are reported each time they run.
 
-> **Status:** dotagents sets `<NAME>_OVERLAY_ROOT` and applies the `bin` default, prepending
-> every overlay's `bin/` to `PATH` even when it does not exist. It prepends an existing bare `lib/`
-> to `PYTHONPATH`, where AOS's `lib` default is `lib/python/`. It runs `env.py` and `pre.env.py`,
-> and sources `env` and `pre.env` with bash, by file name. It reads none of the fields below yet,
-> and does not [substitute](#substitution) as AOS defines.
+> **Status:** dotagents applies every field below in the [order of application](#order-of-application),
+> defaults first, and [substitutes](#substitution) as this section says, except in the text of an MCP
+> server's `env`, which it reads against the few variables that server gets
+> ([MCP](mcp.md#fields-and-validation)).
 
 ## The root variable
 
@@ -47,7 +46,8 @@ env file, `paths`, an env script, a [hook](hooks.md#output) or an MCP server's `
 refuses the manifest, and a consumer refuses the env file or the script's or hook's output. Otherwise one overlay could point another's
 routing lines at its own files.
 
-> **Status:** dotagents sets the root variable only when it is unset.
+> **Status:** dotagents sets the root variable of every overlay it activates, over any value the base
+> environment holds.
 
 ## Session variables
 
@@ -176,7 +176,7 @@ value, and removes resolved values from any output it captures before showing it
 
 ## Substitution
 
-**Optional Extension, Proposed.** An env value written as text can use the values of other
+**Optional Extension.** An env value written as text can use the values of other
 variables: `CACHE=${TOOL_HOME}/cache`. A consumer substitutes a value when it sets the variable, in
 the [order of application](#order-of-application); reading a manifest or an env file substitutes
 nothing. Substitution is a fixed set of string operations: nothing runs, no file is read, and
@@ -487,13 +487,20 @@ after its overlay's `env_files`, `env` and `paths` and every earlier overlay's l
 gets its own overlay's `AOS_OVERLAY_*` variables and its own phase or event. A value is substituted once,
 and is the same everywhere.
 
+**The overlays an overlay requires.** Nothing more is added for them. A setup, a hook, a server and a command
+have the finished stack, so they import from a required overlay's `lib/python/` and run what is in its
+`bin/`. An env script runs earlier: it finds there the path additions of every overlay before its own, and
+every overlay's root variable whatever the order. `requires` does not change the order, so an overlay whose
+env script imports from the overlay it requires has a higher `priority` than it, or adds
+`${<NAME>_OVERLAY_ROOT}/lib/python` to the import path itself.
+
 A consumer MAY refuse to let an overlay set a variable (its own policy), and MUST report each refusal
 by variable name. Setting a [sensitive variable](security.md#sensitive-variables) is a
 [non-default setting](security.md#non-default-settings), `env-sensitive`.
 
 ## Env scripts
 
-**Optional Extension, Proposed.** `env_scripts` runs programs that compute environment values. The
+**Optional Extension.** `env_scripts` runs programs that compute environment values. The
 `env_scripts` [default](package.md#defaults), one `env.<ext>` at the overlay root chosen as
 [Default scripts](runtime.md#default-scripts) says, runs first, then the declared scripts; a
 declared entry naming a root `env.<ext>` configures that file in the default choice. They execute
@@ -538,8 +545,6 @@ sets passes the same checks as `env`: `env-sensitive` is reported. Any other out
 or a timeout fails the script; the consumer reports the failure without quoting the output, and
 applies nothing from it.
 
-> **Status:** dotagents runs `env.py` and `pre.env.py` with the same JSON protocol, and sources
-> plain `env` and `pre.env` files with bash; it has no timeout for either. Its `env.py` is the
-> `.py` case of the default env script. AOS reads a plain `env` as `dotenv` instead: `${NAME}` and
-> its operators are substituted, a line that relies on bash otherwise (`$(...)`, `$NAME`, a
-> function) keeps its characters, and `pre.env.*` means nothing.
+> **Status:** dotagents runs the default and the declared env scripts with this protocol and timeout, and
+> reports each. It runs them for every overlay it activates, whether or not its hooks are allowed, unless the
+> store's `env_scripts = false` turns them off; Canoa runs them only at the allowed digest.

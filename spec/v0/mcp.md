@@ -45,12 +45,15 @@ overlay, and so are skill names; each matches `[A-Za-z0-9][A-Za-z0-9_.-]*`.
 - `mcp.skills` entries hold exactly `name` and `server`. The server MUST be declared in the same
   overlay, and `skills/<name>/SKILL.md` MUST exist.
 
-**Proposed:** an `env` value may be any [env value](environment.md#env), including a path under the
-root and a secret reference; dotagents takes strings only. Its text is
+An `env` value may be any [env value](environment.md#env), including a path under the
+root and a secret reference. Its text is
 [substituted](environment.md#substitution) against that overlay's environment as the server would
-receive it, the entries of one server's `env` not seeing each other. A stdio server starts with the overlay
-root as its working directory, so `args = ["server.js"]` names the overlay's file; dotagents starts
-it in the gateway's own working directory. A `command` without a separator is found on the base
+receive it, the entries of one server's `env` not seeing each other: the
+[finished stack](environment.md#order-of-application), the overlay's `AOS_OVERLAY_*` variables and
+the variables `env_passthrough` passed, which hold values no placeholder may read. An error in one entry
+is that server's: it does not start, and the consumer names the variable. The vectors in `servers.json`
+hold these rules. A stdio server starts with the overlay
+root as its working directory, so `args = ["server.js"]` names the overlay's file. A `command` without a separator is found on the base
 environment's `PATH` plus that overlay's own [path additions](environment.md#path-additions); a
 `command` with a separator is a [relative path](manifest.md#fields) under the root. On Windows a
 command that resolves to a batch file (`.cmd`, `.bat`) is refused, as for
@@ -67,10 +70,39 @@ Starting a stdio server runs the overlay's code, so it is a
 servers inside the agent's sandbox or outside it, shows each server, its transport and the
 variables it reads before starting it, and gives it the session's environment.
 
+> **Status:** dotagents starts a server in the overlay root with `PATH`, `HOME`, `USERPROFILE`,
+> `SYSTEMROOT`, `TEMP` and `TMP`, its overlay's root variable, what was granted to it and its own `env`,
+> not yet with the session's environment, so the text of an `env` value reads those names alone. Canoa
+> hands the servers to the agent, which starts them, with text that reads its overlay's environment as it
+> stood when that overlay applied.
+
+## One capability, one way in
+
+An overlay can offer one capability twice: as [commands](commands.md) a skill tells the agent to run, and as
+an MCP server for an agent that cannot run commands. An agent given both reads the whole syntax of the
+commands and every tool's schema, and has to choose between them in each turn. `mcp.skills` is what ties the
+two together: it says that the server does what `skills/<name>/SKILL.md` describes.
+
+**The author** writes the skill once and short: what the capability is for, when to use it, and the name of
+the command, whose details are in its [`--help-agents`](commands.md#help-for-agents). `SKILL.md` repeats
+neither the options of the command nor the schemas of the tools, and names the server's tools as the way for
+an agent with no shell. The server behind it SHOULD be thin: a few tools that take the capability's own
+arguments, or one that lists what there is and runs what is asked, rather than a tool for every option of
+every command.
+
+**A consumer** that offers an overlay's servers SHOULD give an agent one of the two for a skill named in
+`mcp.skills`: the skill and its commands where the agent can run them, and the server's tools where it
+cannot. It SHOULD NOT register every tool of that server beside a skill whose commands the agent has; it MAY
+offer them behind a router of its own, a tool that lists and calls them on request, or let its user ask for
+both. The skill itself is delivered [as any skill is](skills.md#delivery) either way. A server no
+`mcp.skills` entry names is a capability of its own and is offered as its declaration says.
+
+None of this changes whether a server may start, which stays the user's decision.
+
 ## Gateway behaviour
 
 dotagents' optional gateway starts servers when tools are listed, prefixes each server's tools with
-its name (or a configured namespace), and forwards calls. That gateway and how tools are presented
+its name, or with the name of each skill it backs, and forwards calls. That gateway and how tools are presented
 as skills are not part of the declaration. Name collisions and unavailable servers are runtime
 concerns; see the [MCP specification](https://modelcontextprotocol.io/specification/) for the
 protocol.

@@ -32,7 +32,13 @@ trusts; the order then uses that value.
 an agent which file to read for which task. A consumer adds both, overlay by overlay in composition
 order, after its base configuration's own, and MUST preserve every entry. The `rules`
 [default](package.md#defaults), every `rules/<name>.md` directly in `rules/` ordered by path bytes,
-comes before the listed files (**Proposed**).
+comes before the listed files.
+
+A `routing` entry is Markdown and MAY span lines, a line and the ones nested under it for example. It is the
+author's text in the user's instructions, so a consumer that writes entries into a file or between
+markers of its own SHOULD keep an entry from passing for something else there: it refuses an entry with a
+line that is one of its own markers, or writes that line so that it is none, and reports it. It MAY also
+write each overlay's entries under a label naming the overlay, or refuse an entry that holds a heading.
 
 > **Status:** dotagents merges them into a marker-delimited managed block of `AGENTS.md`: from each
 > rules file, the leading run of `- **` bullets up to the next `## ` heading goes into the always-on
